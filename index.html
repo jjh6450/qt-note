@@ -87,6 +87,12 @@
           <textarea id="memo" class="lined" rows="8" placeholder="말씀을 통해 깨달은 것을 적어보세요"></textarea>
 
           <p id="save-status" role="status"></p>
+
+          <div class="finish">
+            <button id="complete" class="btn primary" data-action="complete">오늘의 QT 완료 · 도장 찍기</button>
+            <p id="complete-hint" class="hint"></p>
+            <div id="page-stamp"></div>
+          </div>
         </div>
       </article>
     </section>
@@ -100,14 +106,18 @@
       </header>
       <div class="stats">
         <div><strong id="stat-streak">0</strong><span>연속 묵상</span></div>
-        <div><strong id="stat-month">0</strong><span>이 달의 기록</span></div>
-        <div><strong id="stat-total">0</strong><span>전체 기록</span></div>
+        <div><strong id="stat-month">0</strong><span>이 달의 성공</span></div>
+        <div><strong id="stat-total">0</strong><span>전체 성공</span></div>
+      </div>
+      <div class="card progress">
+        <p id="progress-text"></p>
+        <div class="track"><div id="progress-bar"></div></div>
       </div>
       <div class="card calendar">
         <div class="weekdays"><span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span></div>
         <div id="cal-grid"></div>
       </div>
-      <p class="hint center">날짜를 누르면 그날의 페이지가 열려요.</p>
+      <p class="hint center">QT를 완료하면 아멘 도장, 7일 연속마다 금색 ★ 도장!<br>진한 점은 작성 중, 흐린 점은 비어 있는 날이에요. 날짜를 누르면 페이지가 열려요.</p>
     </section>
 
     <!-- 기록 모아보기 -->
@@ -164,6 +174,15 @@
     <button data-tab="list"><span>☰</span>기록</button>
     <button data-tab="settings"><span>⚙︎</span>설정</button>
   </nav>
+
+  <div id="celebrate" role="dialog" aria-modal="true" aria-labelledby="celebrate-title" hidden>
+    <div class="card">
+      <div id="celebrate-stamp"></div>
+      <h2 id="celebrate-title"></h2>
+      <p class="hint" id="celebrate-text"></p>
+      <button class="btn primary" data-action="close-celebrate">확인</button>
+    </div>
+  </div>
 
   <input type="file" id="import-file" accept=".json,application/json" hidden>
   <div id="toast" role="status" hidden></div>

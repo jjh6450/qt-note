@@ -25,7 +25,8 @@
       clean.entries[key] = {
         book: e.book, chapter: e.chapter,
         verse: String(e.verse || ''), memo: String(e.memo || ''),
-        updatedAt: Number(e.updatedAt) || 0
+        updatedAt: Number(e.updatedAt) || 0,
+        done: e.done === true
       };
     }
     clean.lastBackup = isKey(raw.lastBackup) ? raw.lastBackup : null;
@@ -64,6 +65,26 @@
   let calMonth = today.slice(0, 7);
 
   const hasText = (e) => Boolean(e && (e.verse.trim() || e.memo.trim()));
+  const isComplete = (e) => Boolean(e && e.verse.trim() && e.memo.trim());
+  const isDone = (key) => Boolean(state.entries[key] && state.entries[key].done);
+
+  /* 해당 날짜까지 며칠 연속으로 완료했는지 센다. */
+  function runLength(key) {
+    let count = 0;
+    while (isDone(addDays(key, -count))) count++;
+    return count;
+  }
+  // 연속 7일째가 될 때마다 금색 도장
+  const isGold = (key) => isDone(key) && runLength(key) % 7 === 0;
+
+  function stampElement(key, extraClass) {
+    const gold = isGold(key);
+    const el = document.createElement('span');
+    el.className = `stamp ${extraClass}${gold ? ' gold' : ''}`;
+    el.textContent = gold ? '★\n아멘' : '아멘';
+    return el;
+  }
+
   const prettyDate = (key) => {
     const d = parseKey(key);
     return `${d.getMonth() + 1}월 ${d.getDate()}일 (${WEEKDAYS[d.getDay()]})`;
@@ -124,8 +145,50 @@
     $('#verse').value = entry ? entry.verse : '';
     $('#memo').value = entry ? entry.memo : '';
     $('#save-status').textContent = '';
+    renderDone();
     autoGrow($('#verse'));
     autoGrow($('#memo'));
+  }
+
+  /* 도장과 완료 버튼 상태 */
+  function renderDone() {
+    const entry = state.entries[selected];
+    const done = isDone(selected);
+    const slot = $('#page-stamp');
+    slot.textContent = '';
+    if (done) slot.appendChild(stampElement(selected, 'big'));
+
+    const button = $('#complete');
+    const future = selected > today;
+    button.hidden = done || future;
+    button.disabled = !isComplete(entry);
+    $('#complete-hint').textContent = done ? '이 날의 QT를 완료했어요 🎉'
+      : future ? '' : isComplete(entry) ? '' : '요절과 깨달은 바를 모두 쓰면 도장을 찍을 수 있어요.';
+  }
+
+  function complete() {
+    const entry = state.entries[selected];
+    if (!isComplete(entry) || selected > today) return;
+    entry.done = true;
+    entry.updatedAt = Date.now();
+    if (!persist()) { entry.done = false; return; }
+    document.activeElement.blur();
+    renderDone();
+    celebrate();
+  }
+
+  function celebrate() {
+    const run = runLength(selected);
+    const stamp = $('#celebrate-stamp');
+    stamp.textContent = '';
+    stamp.appendChild(stampElement(selected, 'huge'));
+    $('#celebrate-title').textContent =
+      run % 7 === 0 ? `${run}일 연속! 금색 도장 획득` : selected === today ? '오늘의 QT 성공!' : 'QT 성공!';
+    $('#celebrate-text').textContent = run % 7 === 0
+      ? '꾸준히 말씀 앞에 나온 걸음이 정말 귀해요.'
+      : `${run > 1 ? `${run}일 연속이에요. ` : ''}금색 도장까지 ${7 - (run % 7)}일 남았어요.`;
+    $('#celebrate').hidden = false;
+    $('#celebrate button').focus();
   }
 
   /* 입력할 때마다 바로 저장해서 앱을 닫아도 글이 남게 한다. */
@@ -138,6 +201,8 @@
       verse: $('#verse').value, memo: $('#memo').value,
       updatedAt: Date.now()
     };
+    // 완료한 뒤 고쳐 써도 도장은 유지하고, 한 칸을 모두 지우면 해제한다.
+    entry.done = Boolean(old && old.done) && isComplete(entry);
     if (hasText(entry)) state.entries[selected] = entry;
     else delete state.entries[selected];
     const ok = persist();
@@ -145,6 +210,7 @@
     status.classList.toggle('error', !ok);
     status.textContent = ok ? '저장됨 ✓' : '저장 실패';
     if (!hasText(entry) && old) renderDay();
+    else renderDone();
   }
 
   async function paste() {
@@ -164,10 +230,7 @@
   /* ---------- 달력 ---------- */
   function streak() {
     // 오늘 아직 안 썼다면 어제까지의 연속 기록을 보여준다.
-    let key = hasText(state.entries[today]) ? today : addDays(today, -1);
-    let count = 0;
-    while (hasText(state.entries[key])) { count++; key = addDays(key, -1); }
-    return count;
+    return runLength(isDone(today) ? today : addDays(today, -1));
   }
 
   function renderCalendar() {
@@ -182,21 +245,28 @@
     const days = new Date(y, m, 0).getDate();
     for (let day = 1; day <= days; day++) {
       const key = `${calMonth}-${String(day).padStart(2, '0')}`;
-      const written = hasText(state.entries[key]);
-      if (written) monthCount++;
+      const done = isDone(key);
+      const draft = !done && hasText(state.entries[key]);
+      if (done) monthCount++;
       const cell = document.createElement('button');
       cell.className = 'cell';
-      cell.classList.toggle('written', written);
+      cell.classList.toggle('done', done);
+      cell.classList.toggle('draft', draft);
       cell.classList.toggle('today', key === today);
-      cell.classList.toggle('missed', !written && key < today && Boolean(passageFor(state.plans, key)));
-      cell.setAttribute('aria-label', `${prettyDate(key)}${written ? ' 기록 있음' : ''}`);
+      cell.classList.toggle('missed', !done && !draft && key < today && Boolean(passageFor(state.plans, key)));
+      cell.setAttribute('aria-label', `${prettyDate(key)}${done ? ' QT 완료' : draft ? ' 작성 중' : ''}`);
       cell.innerHTML = `<b>${day}</b><i></i>`;
+      if (done) cell.appendChild(stampElement(key, 'mini'));
       cell.addEventListener('click', () => { selected = key; show('day'); });
       grid.appendChild(cell);
     }
     $('#stat-streak').textContent = streak();
     $('#stat-month').textContent = monthCount;
-    $('#stat-total').textContent = Object.values(state.entries).filter(hasText).length;
+    $('#stat-total').textContent = Object.values(state.entries).filter((e) => e.done).length;
+    $('#progress-text').textContent = monthCount === days
+      ? `🏆 ${m}월 개근! ${days}일 모두 성공했어요`
+      : `${m}월 도장 ${monthCount} / ${days}`;
+    $('#progress-bar').style.width = `${(monthCount / days) * 100}%`;
   }
 
   function moveMonth(n) {
@@ -369,9 +439,11 @@
     'prev-month': () => moveMonth(-1),
     'next-month': () => moveMonth(1),
     paste,
+    complete,
+    'close-celebrate': () => { $('#celebrate').hidden = true; },
     'use-plan': () => {
       const planned = passageFor(state.plans, selected);
-      Object.assign(state.entries[selected], planned, { updatedAt: Date.now() });
+      Object.assign(state.entries[selected], planned, { updatedAt: Date.now(), done: false });
       persist();
       renderDay();
     },
@@ -394,6 +466,8 @@
     autoGrow(event.target);
     saveEntry();
   }));
+  // 누르는 순간 입력창의 포커스가 풀리면 하단 탭이 다시 나타나 터치를 가로챈다.
+  $('#complete').addEventListener('mousedown', (event) => event.preventDefault());
   $('#search').addEventListener('input', renderList);
   $('#import-file').addEventListener('change', (event) => {
     const file = event.target.files[0];
