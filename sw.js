@@ -1,7 +1,7 @@
 /* 오프라인에서도 열리도록 앱 파일을 보관한다. 온라인일 때는 항상 최신 파일을 먼저 받는다. */
-const CACHE = 'qtnote-v2';
+const CACHE = 'qtnote-v3';
 const FILES = [
-  './', 'index.html', 'styles.css', 'plan.js', 'sync.js', 'app.js', 'manifest.webmanifest',
+  './', 'index.html', 'styles.css', 'plan.js', 'sync.js', 'cloud-sync.js', 'firebase.js', 'app.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'
 ];
 const FONT_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
@@ -31,7 +31,9 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
 
-  if (FONT_HOSTS.includes(url.hostname)) {
+  // 글꼴과 버전이 고정된 Firebase SDK는 한 번 받으면 보관해 둔 것을 쓴다.
+  const isSdk = url.hostname === 'www.gstatic.com' && url.pathname.startsWith('/firebasejs/');
+  if (FONT_HOSTS.includes(url.hostname) || isSdk) {
     event.respondWith(caches.match(request).then((hit) => hit || fetch(request).then((res) => save(request, res))));
   } else if (url.origin === location.origin) {
     event.respondWith(

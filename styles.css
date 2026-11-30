@@ -94,7 +94,7 @@ button { cursor: pointer; }
 .plan-form .hint, .form-stack .hint { margin: 0; }
 .plan-form label, .form-stack label { display: grid; grid-template-columns: 86px minmax(0, 1fr); align-items: center; font-size: .95rem; }
 
-select, input[type="date"], input[type="search"], input[type="text"], input[type="password"] {
+select, input[type="date"], input[type="search"], input[type="text"], input[type="password"], input[type="email"] {
   width: 100%;
   min-height: 46px;
   padding: 8px 12px;
@@ -187,6 +187,8 @@ textarea::placeholder { color: var(--muted); opacity: .65; }
 .sync-status:empty { display: none; }
 .sync-status.error { color: var(--ribbon); }
 .hint a { color: var(--accent); }
+.hint.error { color: var(--ribbon); }
+.hint.error:empty { display: none; }
 
 .notice { background: var(--soft); border-radius: 12px; padding: 12px; margin-top: 12px; text-align: center; font-size: .9rem; }
 .notice p { margin: 0 0 8px; }

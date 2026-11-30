@@ -37,7 +37,7 @@
         <label>시작 날짜<input type="date" name="start" required></label>
         <p class="plan-preview"></p>
         <button type="submit" class="btn primary">묵상 시작하기</button>
-        <button type="button" class="btn link" data-action="open-sync">다른 기기의 기록 동기화하기</button>
+        <button type="button" id="setup-login" class="btn outline" data-action="open-sync">로그인해서 내 기록 불러오기</button>
         <button type="button" class="btn link" data-action="import">백업 파일에서 복원하기</button>
       </form>
     </section>
@@ -133,6 +133,33 @@
     <section id="view-settings" class="view" hidden>
       <header class="title-head"><h1>설정</h1></header>
 
+      <div class="card">
+        <h2>내 계정</h2>
+        <form id="login-form" class="form-stack">
+          <p class="hint">로그인하면 어느 기기에서든 같은 기록을 볼 수 있어요.</p>
+          <label>이메일<input type="email" name="email" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" required></label>
+          <label>비밀번호<input type="password" name="password" autocomplete="current-password" required></label>
+          <p class="hint error" id="login-error" role="alert"></p>
+          <button type="submit" class="btn primary">로그인</button>
+        </form>
+        <div id="account" hidden>
+          <p class="hint" id="account-email"></p>
+          <p class="hint">쓴 내용은 자동으로 동기화돼요.</p>
+          <button class="btn outline" data-action="logout">로그아웃</button>
+          <button class="btn link" data-action="logout-erase">로그아웃하고 이 기기의 기록 지우기</button>
+          <p class="hint">다른 사람의 컴퓨터에서는 ‘기록 지우기’로 로그아웃하세요.</p>
+        </div>
+        <p class="sync-status" role="status"></p>
+      </div>
+
+      <div class="card" id="legacy-sync" hidden>
+        <h2>이전 방식 동기화 (GitHub)</h2>
+        <p class="hint">위에서 로그인하면 새 방식으로 바뀌어요.</p>
+        <p class="hint" id="sync-repo"></p>
+        <button class="btn link" data-action="disconnect">연결 해제</button>
+      </div>
+
+
       <form class="card plan-form">
         <h2>시작 본문 다시 정하기</h2>
         <p class="hint">정한 날짜부터 하루 한 장씩 새로 배정돼요. 그 전 날짜의 배정과 이미 쓴 기록은 그대로 남아요.</p>
@@ -142,24 +169,6 @@
         <p class="plan-preview"></p>
         <button type="submit" class="btn primary">이대로 적용하기</button>
       </form>
-
-      <div class="card">
-        <h2>기기 간 동기화</h2>
-        <form id="sync-form" class="form-stack" autocomplete="off">
-          <p class="hint">GitHub 비공개 저장소를 통해 맥북과 아이폰의 기록을 맞춰요. 묵상 내용이 이 저장소에도 저장돼요.</p>
-          <label>저장소<input type="text" name="repo" value="jjh6450/qt-note-data" autocapitalize="off" autocorrect="off" spellcheck="false" required></label>
-          <label>연결 키<input type="password" name="token" placeholder="github_pat_…" autocomplete="off" required></label>
-          <button type="submit" class="btn primary">연결하기</button>
-          <p class="hint"><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">연결 키 만들기 ↗</a><br>
-            Repository access는 <b>Only select repositories → qt-note-data</b>, 권한은 <b>Contents → Read and write</b>만 선택하세요.</p>
-        </form>
-        <div id="sync-connected" hidden>
-          <p class="hint" id="sync-repo"></p>
-          <button class="btn primary" data-action="sync-now">지금 동기화</button>
-          <button class="btn link" data-action="disconnect">연결 해제</button>
-        </div>
-        <p class="sync-status" role="status"></p>
-      </div>
 
       <div class="card">
         <h2>백업과 복원</h2>
@@ -209,6 +218,8 @@
 
   <script src="plan.js"></script>
   <script src="sync.js"></script>
+  <script src="cloud-sync.js"></script>
+  <script src="firebase.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

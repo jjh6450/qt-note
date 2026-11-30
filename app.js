@@ -3,6 +3,7 @@
   const { BOOKS, OLD_TESTAMENT_COUNT, dateKey, parseKey, addDays, passageFor, addPlan, label, readUrl } = window.QT;
   const STORE_KEY = 'qtnote.v1';
   const SYNC_KEY = 'qtnote.sync'; // 연결 키는 기록·백업 파일과 분리해서 보관한다.
+  const CLOUD_KEY = 'qtnote.cloud'; // 로그인 계정의 동기화 상태
   const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
   const $ = (sel) => document.querySelector(sel);
   const $$ = (sel) => Array.from(document.querySelectorAll(sel));
@@ -475,13 +476,25 @@
   }
 
   function renderSync() {
-    $('#sync-form').hidden = Boolean(sync);
-    $('#sync-connected').hidden = !sync;
+    const signedIn = Boolean(account);
+    $('#login-form').hidden = signedIn;
+    $('#account').hidden = !signedIn;
+    if (signedIn) $('#account-email').textContent = `${account.email} 계정으로 로그인했어요.`;
+    $('#legacy-sync').hidden = !sync || usesCloud();
+    $('#setup-login').hidden = signedIn;
     if (sync) $('#sync-repo').textContent = `연결된 저장소: ${sync.repo}`;
-    const last = sync && sync.lastSync ? `마지막 동기화: ${sync.lastSync}` : '';
+
+    let message = syncMessage;
+    let failed = syncFailed;
+    if (usesCloud()) {
+      message = cloudMessage || (cloudMeta && cloudMeta.lastSync ? `마지막 동기화: ${cloudMeta.lastSync}` : '');
+      failed = cloudFailed;
+    } else if (!message && sync && sync.lastSync) {
+      message = `마지막 동기화: ${sync.lastSync}`;
+    }
     $$('.sync-status').forEach((el) => {
-      el.textContent = syncMessage || last;
-      el.classList.toggle('error', syncFailed);
+      el.textContent = message;
+      el.classList.toggle('error', failed);
     });
   }
 
@@ -532,6 +545,7 @@
 
   async function syncNow() {
     clearTimeout(syncTimer);
+    if (usesCloud()) { resumeCloud(); return; }
     if (!sync) return;
     if (syncing) { syncAgain = true; return; }
     syncing = true;
@@ -548,37 +562,9 @@
   }
 
   function scheduleSync() {
-    if (!sync) return;
+    if (!sync && !usesCloud()) return;
     clearTimeout(syncTimer);
-    syncTimer = setTimeout(syncNow, 4000);
-  }
-
-  /* 첫 동기화가 성공한 경우에만 연결 정보를 저장한다. */
-  async function connect(event) {
-    event.preventDefault();
-    const form = event.target;
-    const target = {
-      repo: form.elements.repo.value.trim(),
-      token: form.elements.token.value.trim(),
-      base: {}, lastSync: null
-    };
-    if (syncing || !/^[\w.-]+\/[\w.-]+$/.test(target.repo) || !/^[\x21-\x7e]+$/.test(target.token)) {
-      setSyncMessage('⚠️ 저장소 이름과 연결 키를 확인해 주세요.', true);
-      return;
-    }
-    syncing = true;
-    setSyncMessage('연결 중…');
-    try {
-      await runSync(target);
-      sync = target;
-      saveSync();
-      form.elements.token.value = '';
-      setSyncMessage('');
-      toast('동기화가 연결됐어요.');
-    } catch (err) {
-      setSyncMessage(`⚠️ ${err.message}`, true);
-    }
-    syncing = false;
+    syncTimer = setTimeout(syncNow, usesCloud() ? 1500 : 4000);
   }
 
   function disconnect() {
@@ -586,6 +572,167 @@
     sync = null;
     localStorage.removeItem(SYNC_KEY);
     setSyncMessage('');
+  }
+
+  /* ---------- 로그인과 실시간 동기화 ---------- */
+  let firebase = null;
+  let firebaseLoading = false;
+  let account = null;
+  let engine = null;
+  let cloudMeta = loadCloudMeta();
+  let cloudMessage = '';
+  let cloudFailed = false;
+
+  function loadCloudMeta() {
+    try { return JSON.parse(localStorage.getItem(CLOUD_KEY)); } catch (err) { return null; }
+  }
+  /* 한 번 로그인한 기기는 로그인 기능을 불러오기 전에도 계정 동기화를 사용하는 것으로 본다. */
+  function usesCloud() { return Boolean(cloudMeta); }
+  const saveCloudMeta = (meta) => localStorage.setItem(CLOUD_KEY, JSON.stringify(meta));
+
+  function setCloudMessage(message, failed) {
+    cloudMessage = message;
+    cloudFailed = Boolean(failed);
+    renderSync();
+  }
+
+  function cloudStatus(status, err) {
+    if (status === 'saving') setCloudMessage('동기화 중…');
+    if (status === 'offline') setCloudMessage('오프라인이에요. 연결되면 자동으로 올릴게요.');
+    if (status === 'synced') {
+      cloudMeta.lastSync = new Date().toLocaleString('ko-KR', { dateStyle: 'short', timeStyle: 'short' });
+      saveCloudMeta(cloudMeta);
+      setCloudMessage('');
+    }
+    if (status === 'error') {
+      console.warn(err);
+      const reason = err && err.code === 'permission-denied' ? '접근 권한이 없어요. Firestore 규칙을 확인해 주세요.'
+        : err && err.code === 'unavailable' ? '서버에 연결하지 못했어요. 연결되면 다시 시도할게요.'
+          : `동기화에 실패했어요. (${(err && (err.code || err.message)) || '알 수 없는 오류'})`;
+      setCloudMessage(`⚠️ ${reason}`, true);
+    }
+  }
+
+  function startEngine() {
+    if (engine) engine.stop();
+    const meta = cloudMeta;
+    engine = window.QTCloudSync.create({
+      backend: firebase.backend(account.uid),
+      sync: window.QTSync,
+      meta,
+      saveMeta: () => { if (cloudMeta === meta) saveCloudMeta(meta); },
+      getLocal: () => state,
+      parse: sanitize,
+      waitUntilIdle,
+      onStatus: cloudStatus,
+      apply: (merged) => {
+        const before = JSON.stringify([state.plans, state.entries]);
+        state = { ...merged, lastBackup: state.lastBackup };
+        if (!persist()) throw new Error('기기에 저장하지 못했어요');
+        refresh(before);
+      }
+    });
+    setCloudMessage('기록을 불러오는 중…');
+    engine.start();
+  }
+
+  function resumeCloud() {
+    if (!firebase) { initCloud(); return; }
+    if (!account) return;
+    // 실시간 연결이 오류로 끊겼을 수 있으므로 실패 상태에서는 새로 연결한다.
+    if (cloudFailed) startEngine();
+    else engine.flush();
+  }
+
+  function handleUser(user) {
+    account = user ? { uid: user.uid, email: user.email } : null;
+    if (!account) {
+      if (engine) engine.stop();
+      engine = null;
+      if (cloudMeta) setCloudMessage('로그인하면 동기화를 이어서 할 수 있어요.');
+      else renderSync();
+      return;
+    }
+    if (!cloudMeta || cloudMeta.uid !== account.uid) {
+      cloudMeta = { uid: account.uid, base: {}, planSynced: false, lastSync: null };
+      saveCloudMeta(cloudMeta);
+    }
+    startEngine();
+  }
+
+  async function initCloud() {
+    if (firebase || firebaseLoading) return;
+    firebaseLoading = true;
+    try {
+      firebase = await window.QTFirebase.load();
+      firebase.onUser(handleUser);
+      if (cloudFailed) setCloudMessage('');
+    } catch (err) {
+      console.warn(err);
+      setCloudMessage('⚠️ 로그인 기능을 불러오지 못했어요. 인터넷 연결을 확인하고 앱을 다시 열어 주세요.', true);
+    }
+    firebaseLoading = false;
+  }
+
+  const LOGIN_ERRORS = {
+    'auth/invalid-credential': '이메일 또는 비밀번호가 맞지 않아요.',
+    'auth/invalid-email': '이메일 형식을 확인해 주세요.',
+    'auth/too-many-requests': '시도가 많았어요. 잠시 후 다시 해주세요.',
+    'auth/network-request-failed': '인터넷 연결을 확인해 주세요.'
+  };
+
+  async function login(event) {
+    event.preventDefault();
+    const form = event.target;
+    const button = form.querySelector('button');
+    const error = $('#login-error');
+    error.textContent = '';
+    button.disabled = true;
+    try {
+      if (!firebase) await initCloud();
+      if (!firebase) throw new Error('not loaded');
+      await firebase.signIn(form.elements.email.value.trim(), form.elements.password.value);
+      form.elements.password.value = '';
+      if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+      toast('로그인했어요.');
+    } catch (err) {
+      error.textContent = LOGIN_ERRORS[err.code] || '로그인하지 못했어요. 잠시 후 다시 해주세요.';
+    }
+    button.disabled = false;
+  }
+
+  async function logout(erase) {
+    if (erase) {
+      if (engine) await Promise.race([engine.flush(), new Promise((r) => setTimeout(r, 8000))]);
+      const unsent = !engine || cloudFailed || !navigator.onLine || engine.pending();
+      const question = unsent
+        ? '⚠️ 아직 서버에 올리지 못한 기록이 있을 수 있어요.\n지우면 되찾을 수 없어요. 그래도 지울까요?'
+        : '로그아웃하고 이 기기의 기록을 지울까요?\n계정에 저장된 기록은 남아요.';
+      if (!confirm(question)) return;
+    } else if (!confirm('로그아웃할까요?\n이 기기의 기록은 남아 있어요.')) return;
+
+    if (engine) engine.stop();
+    engine = null;
+    clearTimeout(syncTimer);
+    cloudMeta = null;
+    localStorage.removeItem(CLOUD_KEY);
+    // 로그아웃한 뒤 예전 연결로 다시 올라가지 않게 한다.
+    sync = null;
+    localStorage.removeItem(SYNC_KEY);
+    if (erase) {
+      state = emptyState();
+      localStorage.removeItem(STORE_KEY);
+      localStorage.removeItem(`${STORE_KEY}.broken`);
+      $('#verse').value = '';
+      $('#memo').value = '';
+      $('#list').textContent = '';
+      selected = today;
+    }
+    account = null;
+    setCloudMessage('');
+    setSyncMessage('');
+    if (erase) show('setup');
+    if (firebase) await firebase.signOut();
   }
 
   /* ---------- 이벤트 ---------- */
@@ -608,6 +755,8 @@
     'open-sync': () => show('settings'),
     'sync-now': () => syncNow(),
     disconnect,
+    logout: () => logout(false),
+    'logout-erase': () => logout(true),
     export: exportBackup,
     import: () => $('#import-file').click()
   };
@@ -630,7 +779,7 @@
   // 누르는 순간 입력창의 포커스가 풀리면 하단 탭이 다시 나타나 터치를 가로챈다.
   $('#complete').addEventListener('mousedown', (event) => event.preventDefault());
   $('#search').addEventListener('input', renderList);
-  $('#sync-form').addEventListener('submit', connect);
+  $('#login-form').addEventListener('submit', login);
   ['#verse', '#memo'].forEach((id) => {
     $(id).addEventListener('compositionstart', () => { composing = true; });
     $(id).addEventListener('compositionend', () => { composing = false; });
@@ -641,6 +790,7 @@
   // 같은 기기의 다른 탭에서 저장한 내용을 이어받아, 오래된 내용으로 덮어쓰지 않게 한다.
   window.addEventListener('storage', (event) => {
     if (event.key === SYNC_KEY) { sync = loadSync(); renderSync(); }
+    if (event.key === CLOUD_KEY && !event.newValue) { cloudMeta = null; renderSync(); }
     if (event.key !== STORE_KEY) return;
     const before = JSON.stringify([state.plans, state.entries]);
     state = load();
@@ -673,7 +823,8 @@
   $$('.plan-form').forEach(setupForm);
   show(state.plans.length ? 'day' : 'setup');
   renderSync();
-  syncNow();
+  if (!usesCloud()) syncNow();
+  initCloud();
   if (storageBroken) toast('저장된 데이터를 읽지 못했어요. 백업 파일이 있다면 복원해 주세요.');
 
   if ('serviceWorker' in navigator) {
