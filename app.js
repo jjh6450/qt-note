@@ -107,7 +107,7 @@
 
   function show(view) {
     $$('.view').forEach((el) => { el.hidden = el.id !== `view-${view}`; });
-    $('#tabs').hidden = view === 'setup';
+    $('#tabs').hidden = view === 'setup' || view === 'login';
     $$('#tabs button').forEach((b) => b.classList.toggle('active', b.dataset.tab === view));
     if (view === 'day') renderDay();
     if (view === 'calendar') renderCalendar();
@@ -481,7 +481,6 @@
     $('#account').hidden = !signedIn;
     if (signedIn) $('#account-email').textContent = `${account.email} 계정으로 로그인했어요.`;
     $('#legacy-sync').hidden = !sync || usesCloud();
-    $('#setup-login').hidden = signedIn;
     if (sync) $('#sync-repo').textContent = `연결된 저장소: ${sync.repo}`;
 
     let message = syncMessage;
@@ -506,6 +505,7 @@
   /* 동기화로 받은 내용을 화면에 반영한다. 보고 있는 내용이 바뀐 경우에만 다시 그린다. */
   function refresh(before) {
     if (before === JSON.stringify([state.plans, state.entries])) return;
+    if (!$('#view-login').hidden) { if (account && state.plans.length) show('day'); return; }
     if (!$('#view-setup').hidden) { if (state.plans.length) show('day'); return; }
     if (!$('#view-day').hidden) {
       const focused = document.activeElement;
@@ -603,6 +603,7 @@
       cloudMeta.lastSync = new Date().toLocaleString('ko-KR', { dateStyle: 'short', timeStyle: 'short' });
       saveCloudMeta(cloudMeta);
       setCloudMessage('');
+      if (!$('#view-login').hidden) enterApp();
     }
     if (status === 'error') {
       console.warn(err);
@@ -611,6 +612,11 @@
           : `동기화에 실패했어요. (${(err && (err.code || err.message)) || '알 수 없는 오류'})`;
       setCloudMessage(`⚠️ ${reason}`, true);
     }
+  }
+
+  function enterApp() {
+    selected = today;
+    show(state.plans.length ? 'day' : 'setup');
   }
 
   function startEngine() {
@@ -649,8 +655,8 @@
     if (!account) {
       if (engine) engine.stop();
       engine = null;
-      if (cloudMeta) setCloudMessage('로그인하면 동기화를 이어서 할 수 있어요.');
-      else renderSync();
+      setCloudMessage('');
+      if ($('#view-login').hidden) show('login');
       return;
     }
     if (!cloudMeta || cloudMeta.uid !== account.uid) {
@@ -658,6 +664,8 @@
       saveCloudMeta(cloudMeta);
     }
     startEngine();
+    // 이 기기에 이미 기록이 있으면 불러오기를 기다리지 않고 들어간다.
+    if (!$('#view-login').hidden && state.plans.length) enterApp();
   }
 
   async function initCloud() {
@@ -731,7 +739,7 @@
     account = null;
     setCloudMessage('');
     setSyncMessage('');
-    if (erase) show('setup');
+    show('login');
     if (firebase) await firebase.signOut();
   }
 
@@ -752,7 +760,6 @@
       renderDay();
       scheduleSync();
     },
-    'open-sync': () => show('settings'),
     'sync-now': () => syncNow(),
     disconnect,
     logout: () => logout(false),
@@ -790,7 +797,7 @@
   // 같은 기기의 다른 탭에서 저장한 내용을 이어받아, 오래된 내용으로 덮어쓰지 않게 한다.
   window.addEventListener('storage', (event) => {
     if (event.key === SYNC_KEY) { sync = loadSync(); renderSync(); }
-    if (event.key === CLOUD_KEY && !event.newValue) { cloudMeta = null; renderSync(); }
+    if (event.key === CLOUD_KEY && !event.newValue) { cloudMeta = null; show('login'); renderSync(); }
     if (event.key !== STORE_KEY) return;
     const before = JSON.stringify([state.plans, state.entries]);
     state = load();
@@ -821,7 +828,9 @@
   $$('.ios-only').forEach((el) => { el.hidden = !isIOS; });
 
   $$('.plan-form').forEach(setupForm);
-  show(state.plans.length ? 'day' : 'setup');
+  // 로그인한 적이 있는 기기는 인터넷이 없어도 바로 들어간다.
+  if (usesCloud()) enterApp();
+  else show('login');
   renderSync();
   if (!usesCloud()) syncNow();
   initCloud();

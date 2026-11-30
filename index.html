@@ -23,6 +23,24 @@
 <body>
   <main id="app">
 
+    <!-- 로그인 -->
+    <section id="view-login" class="view" hidden>
+      <div class="cover">
+        <img src="icons/icon-192.png" alt="" width="88" height="88">
+        <h1>QT노트</h1>
+        <p>하루 한 장, 말씀과 함께 쓰는 다이어리</p>
+      </div>
+      <div class="card">
+        <form id="login-form" class="form-stack">
+          <label>이메일<input type="email" name="email" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" required></label>
+          <label>비밀번호<input type="password" name="password" autocomplete="current-password" required></label>
+          <p class="hint error" id="login-error" role="alert"></p>
+          <button type="submit" class="btn primary">로그인</button>
+        </form>
+        <p class="sync-status center" role="status"></p>
+      </div>
+    </section>
+
     <!-- 처음 시작 -->
     <section id="view-setup" class="view" hidden>
       <div class="cover">
@@ -37,7 +55,6 @@
         <label>시작 날짜<input type="date" name="start" required></label>
         <p class="plan-preview"></p>
         <button type="submit" class="btn primary">묵상 시작하기</button>
-        <button type="button" id="setup-login" class="btn outline" data-action="open-sync">로그인해서 내 기록 불러오기</button>
         <button type="button" class="btn link" data-action="import">백업 파일에서 복원하기</button>
       </form>
     </section>
@@ -135,13 +152,6 @@
 
       <div class="card">
         <h2>내 계정</h2>
-        <form id="login-form" class="form-stack">
-          <p class="hint">로그인하면 어느 기기에서든 같은 기록을 볼 수 있어요.</p>
-          <label>이메일<input type="email" name="email" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" required></label>
-          <label>비밀번호<input type="password" name="password" autocomplete="current-password" required></label>
-          <p class="hint error" id="login-error" role="alert"></p>
-          <button type="submit" class="btn primary">로그인</button>
-        </form>
         <div id="account" hidden>
           <p class="hint" id="account-email"></p>
           <p class="hint">쓴 내용은 자동으로 동기화돼요.</p>
@@ -154,7 +164,7 @@
 
       <div class="card" id="legacy-sync" hidden>
         <h2>이전 방식 동기화 (GitHub)</h2>
-        <p class="hint">위에서 로그인하면 새 방식으로 바뀌어요.</p>
+        <p class="hint">계정으로 로그인하면 새 방식으로 바뀌어요.</p>
         <p class="hint" id="sync-repo"></p>
         <button class="btn link" data-action="disconnect">연결 해제</button>
       </div>

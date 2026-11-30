@@ -113,6 +113,8 @@
           await pushEntry(key);
           if (stopped) return;
         }
+        // 동기화 완료를 알리기 전에 계정의 시작 본문부터 적용한다.
+        await receivePlan();
         await pushPlan();
         meta.planSynced = true;
         saveMeta();
