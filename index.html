@@ -58,7 +58,11 @@
         <div class="passage">
           <p class="eyebrow" id="passage-eyebrow">오늘의 말씀</p>
           <h2 id="passage-title"></h2>
-          <a id="passage-link" class="btn outline" target="_blank" rel="noopener">말씀 읽기 ↗</a>
+          <div class="read-buttons">
+            <!-- 아이폰 단축어 '갓피플성경'을 실행한다 -->
+            <a class="btn primary ios-only" href="shortcuts://run-shortcut?name=%EA%B0%93%ED%94%BC%ED%94%8C%EC%84%B1%EA%B2%BD" hidden>갓피플성경 열기</a>
+            <a id="passage-link" class="btn outline" target="_blank" rel="noopener">말씀 읽기 ↗</a>
+          </div>
         </div>
 
         <div id="no-plan" hidden>
@@ -133,6 +137,17 @@
         <p class="hint" id="last-backup"></p>
         <button class="btn primary" data-action="export">백업 파일 저장</button>
         <button class="btn outline" data-action="import">백업 파일 불러오기</button>
+      </div>
+
+      <div class="card ios-only" hidden>
+        <h2>갓피플성경 버튼 연결</h2>
+        <p class="hint">처음 한 번만 아이폰에서 설정하면 돼요.</p>
+        <ol class="hint">
+          <li><b>단축어</b> 앱을 열고 <b>+</b>를 누르기</li>
+          <li><b>앱 열기</b> 동작을 추가하고, 열 앱으로 <b>갓피플성경</b> 선택하기</li>
+          <li>단축어 이름을 <b>갓피플성경</b>으로 바꾸고 저장하기 (띄어쓰기 없이)</li>
+        </ol>
+        <p class="hint">버튼을 누르면 앱이 열려요. 오늘의 장은 앱에서 골라 주세요.</p>
       </div>
 
       <div class="card">

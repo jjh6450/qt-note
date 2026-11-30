@@ -152,6 +152,8 @@ input[type="date"] { -webkit-appearance: none; appearance: none; text-align: lef
 .passage { text-align: center; padding: 4px 28px 18px; border-bottom: 1px solid var(--line); margin-bottom: 8px; }
 .eyebrow { margin: 0; color: var(--muted); font-size: .8rem; letter-spacing: .12em; }
 .passage h2 { font-size: 1.65rem; margin: 4px 0 12px; }
+.read-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+ol.hint { padding-left: 20px; }
 
 .field-head { display: flex; justify-content: space-between; align-items: center; margin: 18px 0 8px; }
 .field-head label { font-family: var(--serif); font-weight: 700; }

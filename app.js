@@ -413,6 +413,11 @@
     }
   });
 
+  // 단축어 연결은 아이폰·아이패드에서만 동작한다.
+  const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+    (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+  $$('.ios-only').forEach((el) => { el.hidden = !isIOS; });
+
   $$('.plan-form').forEach(setupForm);
   show(state.plans.length ? 'day' : 'setup');
   if (storageBroken) toast('저장된 데이터를 읽지 못했어요. 백업 파일이 있다면 복원해 주세요.');
