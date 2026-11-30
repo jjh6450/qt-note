@@ -90,11 +90,11 @@ button { cursor: pointer; }
 .cover h1 { font-size: 2rem; margin-top: 12px; }
 .cover p { color: var(--muted); margin: 4px 0; }
 
-.plan-form { display: flex; flex-direction: column; gap: 12px; }
-.plan-form .hint { margin: 0; }
-.plan-form label { display: grid; grid-template-columns: 86px minmax(0, 1fr); align-items: center; font-size: .95rem; }
+.plan-form, .form-stack { display: flex; flex-direction: column; gap: 12px; }
+.plan-form .hint, .form-stack .hint { margin: 0; }
+.plan-form label, .form-stack label { display: grid; grid-template-columns: 86px minmax(0, 1fr); align-items: center; font-size: .95rem; }
 
-select, input[type="date"], input[type="search"] {
+select, input[type="date"], input[type="search"], input[type="text"], input[type="password"] {
   width: 100%;
   min-height: 46px;
   padding: 8px 12px;
@@ -183,6 +183,10 @@ textarea::placeholder { color: var(--muted); opacity: .65; }
 }
 #save-status { min-height: 1.4em; margin: 8px 0 0; text-align: right; font-size: .8rem; color: var(--muted); }
 #save-status.error { color: var(--ribbon); }
+.sync-status { margin: 4px 0 0; text-align: right; font-size: .8rem; color: var(--muted); }
+.sync-status:empty { display: none; }
+.sync-status.error { color: var(--ribbon); }
+.hint a { color: var(--accent); }
 
 .notice { background: var(--soft); border-radius: 12px; padding: 12px; margin-top: 12px; text-align: center; font-size: .9rem; }
 .notice p { margin: 0 0 8px; }

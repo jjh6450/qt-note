@@ -2,12 +2,13 @@
   'use strict';
   const { BOOKS, OLD_TESTAMENT_COUNT, dateKey, parseKey, addDays, passageFor, addPlan, label, readUrl } = window.QT;
   const STORE_KEY = 'qtnote.v1';
+  const SYNC_KEY = 'qtnote.sync'; // 연결 키는 기록·백업 파일과 분리해서 보관한다.
   const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
   const $ = (sel) => document.querySelector(sel);
   const $$ = (sel) => Array.from(document.querySelectorAll(sel));
 
   /* ---------- 저장소 ---------- */
-  const emptyState = () => ({ plans: [], entries: {}, lastBackup: null });
+  const emptyState = () => ({ plans: [], plansAt: 0, entries: {}, deleted: {}, lastBackup: null });
   const isKey = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
   const isPassage = (p) => p && Number.isInteger(p.book) && BOOKS[p.book] &&
     Number.isInteger(p.chapter) && p.chapter >= 1 && p.chapter <= BOOKS[p.book][1];
@@ -28,6 +29,10 @@
         updatedAt: Number(e.updatedAt) || 0,
         done: e.done === true
       };
+    }
+    clean.plansAt = Number(raw.plansAt) || 0;
+    for (const [key, at] of Object.entries(raw.deleted || {})) {
+      if (isKey(key) && !clean.entries[key] && Number(at) > 0) clean.deleted[key] = Number(at);
     }
     clean.lastBackup = isKey(raw.lastBackup) ? raw.lastBackup : null;
     return clean;
@@ -175,6 +180,7 @@
     document.activeElement.blur();
     renderDone();
     celebrate();
+    scheduleSync();
   }
 
   function celebrate() {
@@ -203,14 +209,20 @@
     };
     // 완료한 뒤 고쳐 써도 도장은 유지하고, 한 칸을 모두 지우면 해제한다.
     entry.done = Boolean(old && old.done) && isComplete(entry);
-    if (hasText(entry)) state.entries[selected] = entry;
-    else delete state.entries[selected];
+    if (hasText(entry)) {
+      state.entries[selected] = entry;
+      delete state.deleted[selected];
+    } else if (old) {
+      delete state.entries[selected];
+      state.deleted[selected] = entry.updatedAt; // 지운 사실도 다른 기기에 전달한다.
+    }
     const ok = persist();
     const status = $('#save-status');
     status.classList.toggle('error', !ok);
     status.textContent = ok ? '저장됨 ✓' : '저장 실패';
     if (!hasText(entry) && old) renderDay();
     else renderDone();
+    scheduleSync();
   }
 
   async function paste() {
@@ -366,7 +378,9 @@
       const replacing = state.plans.length > 0;
       if (replacing && !confirm(`${prettyDate(plan.start)}부터 ${label(plan)}(으)로 새로 배정할까요?`)) return;
       state.plans = addPlan(state.plans, plan);
+      state.plansAt = Date.now();
       if (!persist()) return;
+      scheduleSync();
       if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
       selected = plan.start;
       show('day');
@@ -375,7 +389,9 @@
 
   function renderSettings() {
     const form = $('#view-settings .plan-form');
-    resetForm(form, passageFor(state.plans, today) || state.plans[state.plans.length - 1]);
+    resetForm(form, passageFor(state.plans, today) || state.plans[state.plans.length - 1] ||
+      { book: OLD_TESTAMENT_COUNT, chapter: 1 });
+    renderSync();
     $('#last-backup').textContent = state.lastBackup
       ? `마지막 백업: ${state.lastBackup}`
       : '아직 백업한 적이 없어요.';
@@ -422,13 +438,154 @@
     if (!confirm(`백업에 있는 기록 ${count}개를 불러올까요?\n같은 날짜는 더 최근에 쓴 내용이 남아요.`)) return;
     for (const [key, e] of Object.entries(incoming.entries)) {
       const mine = state.entries[key];
-      if (!mine || e.updatedAt > mine.updatedAt) state.entries[key] = e;
+      if (!mine || e.updatedAt > mine.updatedAt) {
+        state.entries[key] = e;
+        delete state.deleted[key];
+      }
     }
-    if (incoming.plans.length) state.plans = incoming.plans;
+    if (incoming.plans.length) {
+      state.plans = incoming.plans;
+      state.plansAt = Date.now();
+    }
     if (!persist()) return;
+    scheduleSync();
     selected = today;
     show(state.plans.length ? 'day' : 'setup');
     toast('불러왔어요.');
+  }
+
+  /* ---------- 동기화 ---------- */
+  function loadSync() {
+    try { return JSON.parse(localStorage.getItem(SYNC_KEY)); } catch (err) { return null; }
+  }
+  let sync = loadSync();
+  let syncing = false;
+  let syncAgain = false;
+  let syncTimer;
+  let composing = false;
+  let syncMessage = '';
+  let syncFailed = false;
+
+  const saveSync = () => localStorage.setItem(SYNC_KEY, JSON.stringify(sync));
+
+  function setSyncMessage(message, failed) {
+    syncMessage = message;
+    syncFailed = Boolean(failed);
+    renderSync();
+  }
+
+  function renderSync() {
+    $('#sync-form').hidden = Boolean(sync);
+    $('#sync-connected').hidden = !sync;
+    if (sync) $('#sync-repo').textContent = `연결된 저장소: ${sync.repo}`;
+    const last = sync && sync.lastSync ? `마지막 동기화: ${sync.lastSync}` : '';
+    $$('.sync-status').forEach((el) => {
+      el.textContent = syncMessage || last;
+      el.classList.toggle('error', syncFailed);
+    });
+  }
+
+  /* 한글을 조합하는 도중에는 입력창 내용을 바꾸지 않는다. */
+  const waitUntilIdle = () => new Promise((resolve) => {
+    (function check() { if (composing) setTimeout(check, 300); else resolve(); })();
+  });
+
+  /* 동기화로 받은 내용을 화면에 반영한다. 보고 있는 내용이 바뀐 경우에만 다시 그린다. */
+  function refresh(before) {
+    if (before === JSON.stringify([state.plans, state.entries])) return;
+    if (!$('#view-setup').hidden) { if (state.plans.length) show('day'); return; }
+    if (!$('#view-day').hidden) {
+      const focused = document.activeElement;
+      const entry = state.entries[selected];
+      const sameText = entry && $('#verse').value === entry.verse && $('#memo').value === entry.memo;
+      const caret = focused && focused.tagName === 'TEXTAREA' ? focused.selectionStart : null;
+      if (sameText) renderDone();
+      else {
+        renderDay();
+        if (caret !== null) focused.setSelectionRange(caret, caret);
+      }
+    }
+    if (!$('#view-calendar').hidden) renderCalendar();
+    if (!$('#view-list').hidden) renderList();
+  }
+
+  async function runSync(target) {
+    await window.QTSync.run({
+      config: target,
+      fetcher: (url, options) => fetch(url, options),
+      parse: sanitize,
+      getLocal: () => state,
+      getBase: () => target.base,
+      waitUntilIdle,
+      apply: (merged, agreed) => {
+        const before = JSON.stringify([state.plans, state.entries]);
+        state = { ...merged, lastBackup: state.lastBackup };
+        if (!persist()) throw new Error('기기에 저장하지 못해 동기화를 멈췄어요.');
+        Object.assign(target.base, agreed);
+        refresh(before);
+      }
+    }).then((revs) => {
+      target.base = revs;
+      target.lastSync = new Date().toLocaleString('ko-KR', { dateStyle: 'short', timeStyle: 'short' });
+    });
+  }
+
+  async function syncNow() {
+    clearTimeout(syncTimer);
+    if (!sync) return;
+    if (syncing) { syncAgain = true; return; }
+    syncing = true;
+    const target = sync;
+    setSyncMessage('동기화 중…');
+    try {
+      await runSync(target);
+      if (sync === target) { saveSync(); setSyncMessage(''); }
+    } catch (err) {
+      if (sync === target) { saveSync(); setSyncMessage(`⚠️ ${err.message}`, true); }
+    }
+    syncing = false;
+    if (syncAgain) { syncAgain = false; syncNow(); }
+  }
+
+  function scheduleSync() {
+    if (!sync) return;
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(syncNow, 4000);
+  }
+
+  /* 첫 동기화가 성공한 경우에만 연결 정보를 저장한다. */
+  async function connect(event) {
+    event.preventDefault();
+    const form = event.target;
+    const target = {
+      repo: form.elements.repo.value.trim(),
+      token: form.elements.token.value.trim(),
+      base: {}, lastSync: null
+    };
+    if (syncing || !/^[\w.-]+\/[\w.-]+$/.test(target.repo) || !/^[\x21-\x7e]+$/.test(target.token)) {
+      setSyncMessage('⚠️ 저장소 이름과 연결 키를 확인해 주세요.', true);
+      return;
+    }
+    syncing = true;
+    setSyncMessage('연결 중…');
+    try {
+      await runSync(target);
+      sync = target;
+      saveSync();
+      form.elements.token.value = '';
+      setSyncMessage('');
+      toast('동기화가 연결됐어요.');
+    } catch (err) {
+      setSyncMessage(`⚠️ ${err.message}`, true);
+    }
+    syncing = false;
+  }
+
+  function disconnect() {
+    if (!confirm('이 기기의 동기화 연결을 해제할까요?\n기록은 지워지지 않아요.')) return;
+    sync = null;
+    localStorage.removeItem(SYNC_KEY);
+    setSyncMessage('');
   }
 
   /* ---------- 이벤트 ---------- */
@@ -446,7 +603,11 @@
       Object.assign(state.entries[selected], planned, { updatedAt: Date.now(), done: false });
       persist();
       renderDay();
+      scheduleSync();
     },
+    'open-sync': () => show('settings'),
+    'sync-now': () => syncNow(),
+    disconnect,
     export: exportBackup,
     import: () => $('#import-file').click()
   };
@@ -469,6 +630,22 @@
   // 누르는 순간 입력창의 포커스가 풀리면 하단 탭이 다시 나타나 터치를 가로챈다.
   $('#complete').addEventListener('mousedown', (event) => event.preventDefault());
   $('#search').addEventListener('input', renderList);
+  $('#sync-form').addEventListener('submit', connect);
+  ['#verse', '#memo'].forEach((id) => {
+    $(id).addEventListener('compositionstart', () => { composing = true; });
+    $(id).addEventListener('compositionend', () => { composing = false; });
+    $(id).addEventListener('blur', () => { composing = false; });
+  });
+  window.addEventListener('online', syncNow);
+  window.addEventListener('focus', syncNow);
+  // 같은 기기의 다른 탭에서 저장한 내용을 이어받아, 오래된 내용으로 덮어쓰지 않게 한다.
+  window.addEventListener('storage', (event) => {
+    if (event.key === SYNC_KEY) { sync = loadSync(); renderSync(); }
+    if (event.key !== STORE_KEY) return;
+    const before = JSON.stringify([state.plans, state.entries]);
+    state = load();
+    refresh(before);
+  });
   $('#import-file').addEventListener('change', (event) => {
     const file = event.target.files[0];
     event.target.value = '';
@@ -477,6 +654,7 @@
 
   /* 앱을 켜둔 채 날짜가 바뀌면 새 날짜의 페이지로 넘어간다. */
   document.addEventListener('visibilitychange', () => {
+    syncNow(); // 앱을 열 때는 받아오고, 벗어날 때는 바로 올린다.
     const now = dateKey(new Date());
     if (document.hidden || now === today) return;
     const wasToday = selected === today;
@@ -494,6 +672,8 @@
 
   $$('.plan-form').forEach(setupForm);
   show(state.plans.length ? 'day' : 'setup');
+  renderSync();
+  syncNow();
   if (storageBroken) toast('저장된 데이터를 읽지 못했어요. 백업 파일이 있다면 복원해 주세요.');
 
   if ('serviceWorker' in navigator) {
