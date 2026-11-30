@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>QT노트</title>
+  <meta name="description" content="매일 한 장씩 말씀을 묵상하는 나의 QT 다이어리">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#f4eee2" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#1f1b17" media="(prefers-color-scheme: dark)">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="QT노트">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Gowun+Dodum&display=swap">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main id="app">
+
+    <!-- 처음 시작 -->
+    <section id="view-setup" class="view" hidden>
+      <div class="cover">
+        <img src="icons/icon-192.png" alt="" width="88" height="88">
+        <h1>QT노트</h1>
+        <p>하루 한 장, 말씀과 함께 쓰는 다이어리</p>
+      </div>
+      <form class="card plan-form">
+        <h2>어디부터 시작할까요?</h2>
+        <label>성경<select name="book"></select></label>
+        <label>장<select name="chapter"></select></label>
+        <label>시작 날짜<input type="date" name="start" required></label>
+        <p class="plan-preview"></p>
+        <button type="submit" class="btn primary">묵상 시작하기</button>
+        <button type="button" class="btn link" data-action="import">백업 파일에서 복원하기</button>
+      </form>
+    </section>
+
+    <!-- 하루 페이지 -->
+    <section id="view-day" class="view" hidden>
+      <header class="day-head">
+        <button class="nav-arrow" data-action="prev" aria-label="이전 날">‹</button>
+        <div>
+          <p id="day-year"></p>
+          <h1 id="day-date"></h1>
+        </div>
+        <button class="nav-arrow" data-action="next" aria-label="다음 날">›</button>
+      </header>
+      <button id="go-today" class="chip" data-action="today" hidden>오늘로 돌아가기</button>
+
+      <article class="page">
+        <div class="ribbon" aria-hidden="true"></div>
+        <div class="passage">
+          <p class="eyebrow" id="passage-eyebrow">오늘의 말씀</p>
+          <h2 id="passage-title"></h2>
+          <a id="passage-link" class="btn outline" target="_blank" rel="noopener">말씀 읽기 ↗</a>
+        </div>
+
+        <div id="no-plan" hidden>
+          <p class="hint">이 날짜는 묵상 계획을 시작하기 전이에요.</p>
+        </div>
+
+        <div id="mismatch" class="notice" hidden>
+          <p id="mismatch-text"></p>
+          <button class="btn small" data-action="use-plan">새 본문으로 바꾸기</button>
+        </div>
+
+        <div id="editor">
+          <div class="field-head">
+            <label for="verse">✦ 오늘의 요절</label>
+            <button class="btn small" data-action="paste">붙여넣기</button>
+          </div>
+          <textarea id="verse" class="verse" rows="3" placeholder="마음에 남은 말씀을 복사해서 붙여넣으세요"></textarea>
+
+          <div class="field-head">
+            <label for="memo">✎ 깨달은 바</label>
+          </div>
+          <textarea id="memo" class="lined" rows="8" placeholder="말씀을 통해 깨달은 것을 적어보세요"></textarea>
+
+          <p id="save-status" role="status"></p>
+        </div>
+      </article>
+    </section>
+
+    <!-- 달력 -->
+    <section id="view-calendar" class="view" hidden>
+      <header class="day-head">
+        <button class="nav-arrow" data-action="prev-month" aria-label="이전 달">‹</button>
+        <div><h1 id="cal-title"></h1></div>
+        <button class="nav-arrow" data-action="next-month" aria-label="다음 달">›</button>
+      </header>
+      <div class="stats">
+        <div><strong id="stat-streak">0</strong><span>연속 묵상</span></div>
+        <div><strong id="stat-month">0</strong><span>이 달의 기록</span></div>
+        <div><strong id="stat-total">0</strong><span>전체 기록</span></div>
+      </div>
+      <div class="card calendar">
+        <div class="weekdays"><span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span></div>
+        <div id="cal-grid"></div>
+      </div>
+      <p class="hint center">날짜를 누르면 그날의 페이지가 열려요.</p>
+    </section>
+
+    <!-- 기록 모아보기 -->
+    <section id="view-list" class="view" hidden>
+      <header class="title-head"><h1>나의 묵상 기록</h1></header>
+      <input id="search" type="search" placeholder="말씀, 메모, 성경 이름 검색" aria-label="기록 검색">
+      <div id="list"></div>
+    </section>
+
+    <!-- 설정 -->
+    <section id="view-settings" class="view" hidden>
+      <header class="title-head"><h1>설정</h1></header>
+
+      <form class="card plan-form">
+        <h2>시작 본문 다시 정하기</h2>
+        <p class="hint">정한 날짜부터 하루 한 장씩 새로 배정돼요. 그 전 날짜의 배정과 이미 쓴 기록은 그대로 남아요.</p>
+        <label>성경<select name="book"></select></label>
+        <label>장<select name="chapter"></select></label>
+        <label>시작 날짜<input type="date" name="start" required></label>
+        <p class="plan-preview"></p>
+        <button type="submit" class="btn primary">이대로 적용하기</button>
+      </form>
+
+      <div class="card">
+        <h2>백업과 복원</h2>
+        <p class="hint">기록은 이 기기에만 저장돼요. 앱을 지우거나 브라우저 데이터를 삭제하면 사라지니 가끔 백업 파일을 보관해 주세요.</p>
+        <p class="hint" id="last-backup"></p>
+        <button class="btn primary" data-action="export">백업 파일 저장</button>
+        <button class="btn outline" data-action="import">백업 파일 불러오기</button>
+      </div>
+
+      <div class="card">
+        <h2>휴대폰에 앱으로 설치</h2>
+        <p class="hint"><b>아이폰</b> Safari에서 열기 → 공유 버튼 → ‘홈 화면에 추가’</p>
+        <p class="hint"><b>안드로이드</b> Chrome에서 열기 → ⋮ 메뉴 → ‘앱 설치’ 또는 ‘홈 화면에 추가’</p>
+      </div>
+    </section>
+  </main>
+
+  <nav id="tabs" hidden>
+    <button data-tab="day"><span>✎</span>오늘</button>
+    <button data-tab="calendar"><span>▦</span>달력</button>
+    <button data-tab="list"><span>☰</span>기록</button>
+    <button data-tab="settings"><span>⚙︎</span>설정</button>
+  </nav>
+
+  <input type="file" id="import-file" accept=".json,application/json" hidden>
+  <div id="toast" role="status" hidden></div>
+
+  <script src="plan.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

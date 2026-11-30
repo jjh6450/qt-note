@@ -1,0 +1,423 @@
+(function () {
+  'use strict';
+  const { BOOKS, OLD_TESTAMENT_COUNT, dateKey, parseKey, addDays, passageFor, addPlan, label, readUrl } = window.QT;
+  const STORE_KEY = 'qtnote.v1';
+  const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
+  const $ = (sel) => document.querySelector(sel);
+  const $$ = (sel) => Array.from(document.querySelectorAll(sel));
+
+  /* ---------- 저장소 ---------- */
+  const emptyState = () => ({ plans: [], entries: {}, lastBackup: null });
+  const isKey = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
+  const isPassage = (p) => p && Number.isInteger(p.book) && BOOKS[p.book] &&
+    Number.isInteger(p.chapter) && p.chapter >= 1 && p.chapter <= BOOKS[p.book][1];
+
+  /* 저장된 데이터나 백업 파일에서 올바른 항목만 골라낸다. */
+  function sanitize(raw) {
+    if (!raw || !Array.isArray(raw.plans) || !raw.entries || typeof raw.entries !== 'object') {
+      throw new Error('QT노트 데이터 형식이 아닙니다');
+    }
+    const clean = emptyState();
+    clean.plans = raw.plans.filter((p) => isPassage(p) && isKey(p.start))
+      .map((p) => ({ start: p.start, book: p.book, chapter: p.chapter }));
+    for (const [key, e] of Object.entries(raw.entries)) {
+      if (!isKey(key) || !isPassage(e)) continue;
+      clean.entries[key] = {
+        book: e.book, chapter: e.chapter,
+        verse: String(e.verse || ''), memo: String(e.memo || ''),
+        updatedAt: Number(e.updatedAt) || 0
+      };
+    }
+    clean.lastBackup = isKey(raw.lastBackup) ? raw.lastBackup : null;
+    return clean;
+  }
+
+  let storageBroken = false;
+  function load() {
+    let text = null;
+    try {
+      text = localStorage.getItem(STORE_KEY);
+      return text ? sanitize(JSON.parse(text)) : emptyState();
+    } catch (err) {
+      // 읽지 못한 원본은 덮어쓰기 전에 따로 보관한다.
+      try { if (text) localStorage.setItem(STORE_KEY + '.broken', text); } catch (_) { /* 무시 */ }
+      storageBroken = true;
+      return emptyState();
+    }
+  }
+
+  let state = load();
+
+  function persist() {
+    try {
+      localStorage.setItem(STORE_KEY, JSON.stringify(state));
+      return true;
+    } catch (err) {
+      toast('저장하지 못했어요. 저장 공간이나 비공개 모드를 확인해 주세요.');
+      return false;
+    }
+  }
+
+  /* ---------- 화면 상태 ---------- */
+  let today = dateKey(new Date());
+  let selected = today;
+  let calMonth = today.slice(0, 7);
+
+  const hasText = (e) => Boolean(e && (e.verse.trim() || e.memo.trim()));
+  const prettyDate = (key) => {
+    const d = parseKey(key);
+    return `${d.getMonth() + 1}월 ${d.getDate()}일 (${WEEKDAYS[d.getDay()]})`;
+  };
+
+  let toastTimer;
+  function toast(message) {
+    const el = $('#toast');
+    el.textContent = message;
+    el.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { el.hidden = true; }, 2800);
+  }
+
+  function show(view) {
+    $$('.view').forEach((el) => { el.hidden = el.id !== `view-${view}`; });
+    $('#tabs').hidden = view === 'setup';
+    $$('#tabs button').forEach((b) => b.classList.toggle('active', b.dataset.tab === view));
+    if (view === 'day') renderDay();
+    if (view === 'calendar') renderCalendar();
+    if (view === 'list') renderList();
+    if (view === 'settings') renderSettings();
+    window.scrollTo(0, 0);
+  }
+
+  /* ---------- 하루 페이지 ---------- */
+  function autoGrow(el) {
+    const y = window.scrollY;
+    el.style.height = 'auto';
+    el.style.height = `${el.scrollHeight}px`;
+    window.scrollTo(0, y);
+  }
+
+  function renderDay() {
+    const d = parseKey(selected);
+    $('#day-year').textContent = d.getFullYear();
+    $('#day-date').textContent = prettyDate(selected);
+    $('#go-today').hidden = selected === today;
+
+    const entry = state.entries[selected];
+    const planned = passageFor(state.plans, selected);
+    const passage = entry || planned;
+
+    $('.passage').hidden = !passage;
+    $('#editor').hidden = !passage;
+    $('#no-plan').hidden = Boolean(passage);
+
+    const differs = Boolean(entry && planned &&
+      (entry.book !== planned.book || entry.chapter !== planned.chapter));
+    $('#mismatch').hidden = !differs;
+    if (differs) $('#mismatch-text').textContent = `지금 계획에서 이 날의 본문은 ${label(planned)}이에요.`;
+
+    if (!passage) return;
+    $('#passage-eyebrow').textContent =
+      selected === today ? '오늘의 말씀' : selected > today ? '예정된 말씀' : '이 날의 말씀';
+    $('#passage-title').textContent = label(passage);
+    $('#passage-link').href = readUrl(passage);
+    $('#verse').value = entry ? entry.verse : '';
+    $('#memo').value = entry ? entry.memo : '';
+    $('#save-status').textContent = '';
+    autoGrow($('#verse'));
+    autoGrow($('#memo'));
+  }
+
+  /* 입력할 때마다 바로 저장해서 앱을 닫아도 글이 남게 한다. */
+  function saveEntry() {
+    const old = state.entries[selected];
+    const passage = old || passageFor(state.plans, selected);
+    if (!passage) return;
+    const entry = {
+      book: passage.book, chapter: passage.chapter,
+      verse: $('#verse').value, memo: $('#memo').value,
+      updatedAt: Date.now()
+    };
+    if (hasText(entry)) state.entries[selected] = entry;
+    else delete state.entries[selected];
+    const ok = persist();
+    const status = $('#save-status');
+    status.classList.toggle('error', !ok);
+    status.textContent = ok ? '저장됨 ✓' : '저장 실패';
+    if (!hasText(entry) && old) renderDay();
+  }
+
+  async function paste() {
+    const box = $('#verse');
+    try {
+      const text = (await navigator.clipboard.readText()).trim();
+      if (!text) { toast('복사한 내용이 없어요.'); return; }
+      box.value = box.value.trim() ? `${box.value.trimEnd()}\n${text}` : text;
+      saveEntry();
+      autoGrow(box);
+    } catch (err) {
+      box.focus();
+      toast('입력칸을 길게 눌러 ‘붙여넣기’를 선택해 주세요.');
+    }
+  }
+
+  /* ---------- 달력 ---------- */
+  function streak() {
+    // 오늘 아직 안 썼다면 어제까지의 연속 기록을 보여준다.
+    let key = hasText(state.entries[today]) ? today : addDays(today, -1);
+    let count = 0;
+    while (hasText(state.entries[key])) { count++; key = addDays(key, -1); }
+    return count;
+  }
+
+  function renderCalendar() {
+    const [y, m] = calMonth.split('-').map(Number);
+    $('#cal-title').textContent = `${y}년 ${m}월`;
+    const grid = $('#cal-grid');
+    grid.textContent = '';
+    const lead = new Date(y, m - 1, 1).getDay();
+    for (let i = 0; i < lead; i++) grid.appendChild(document.createElement('span'));
+
+    let monthCount = 0;
+    const days = new Date(y, m, 0).getDate();
+    for (let day = 1; day <= days; day++) {
+      const key = `${calMonth}-${String(day).padStart(2, '0')}`;
+      const written = hasText(state.entries[key]);
+      if (written) monthCount++;
+      const cell = document.createElement('button');
+      cell.className = 'cell';
+      cell.classList.toggle('written', written);
+      cell.classList.toggle('today', key === today);
+      cell.classList.toggle('missed', !written && key < today && Boolean(passageFor(state.plans, key)));
+      cell.setAttribute('aria-label', `${prettyDate(key)}${written ? ' 기록 있음' : ''}`);
+      cell.innerHTML = `<b>${day}</b><i></i>`;
+      cell.addEventListener('click', () => { selected = key; show('day'); });
+      grid.appendChild(cell);
+    }
+    $('#stat-streak').textContent = streak();
+    $('#stat-month').textContent = monthCount;
+    $('#stat-total').textContent = Object.values(state.entries).filter(hasText).length;
+  }
+
+  function moveMonth(n) {
+    const [y, m] = calMonth.split('-').map(Number);
+    calMonth = dateKey(new Date(y, m - 1 + n, 1)).slice(0, 7);
+    renderCalendar();
+  }
+
+  /* ---------- 기록 목록 ---------- */
+  function element(tag, className, text) {
+    const el = document.createElement(tag);
+    if (className) el.className = className;
+    if (text !== undefined) el.textContent = text;
+    return el;
+  }
+
+  function renderList() {
+    const query = $('#search').value.trim().toLowerCase();
+    const list = $('#list');
+    list.textContent = '';
+    const keys = Object.keys(state.entries).sort().reverse().filter((key) => {
+      const e = state.entries[key];
+      return hasText(e) && `${label(e)}\n${e.verse}\n${e.memo}`.toLowerCase().includes(query);
+    });
+    if (!keys.length) {
+      list.appendChild(element('p', 'empty', query ? '검색 결과가 없어요.' : '아직 기록이 없어요. 첫 묵상을 남겨보세요.'));
+      return;
+    }
+    let month = '';
+    for (const key of keys) {
+      const e = state.entries[key];
+      if (key.slice(0, 7) !== month) {
+        month = key.slice(0, 7);
+        list.appendChild(element('h2', 'month-label', `${month.slice(0, 4)}년 ${Number(month.slice(5))}월`));
+      }
+      const card = element('button', 'entry');
+      const meta = element('span', 'meta');
+      meta.append(element('b', '', label(e)), element('span', '', prettyDate(key)));
+      card.appendChild(meta);
+      if (e.verse.trim()) card.appendChild(element('span', 'q', e.verse.trim()));
+      if (e.memo.trim()) card.appendChild(element('span', 'm', e.memo.trim()));
+      card.addEventListener('click', () => { selected = key; show('day'); });
+      list.appendChild(card);
+    }
+  }
+
+  /* ---------- 묵상 계획 ---------- */
+  function fillBookSelect(select) {
+    [['구약', 0, OLD_TESTAMENT_COUNT], ['신약', OLD_TESTAMENT_COUNT, BOOKS.length]].forEach(([name, from, to]) => {
+      const group = document.createElement('optgroup');
+      group.label = name;
+      for (let i = from; i < to; i++) group.appendChild(new Option(BOOKS[i][0], i));
+      select.appendChild(group);
+    });
+  }
+
+  function fillChapters(form) {
+    const select = form.elements.chapter;
+    select.textContent = '';
+    for (let c = 1; c <= BOOKS[form.elements.book.value][1]; c++) select.appendChild(new Option(c, c));
+  }
+
+  const formPlan = (form) => ({
+    start: form.elements.start.value,
+    book: Number(form.elements.book.value),
+    chapter: Number(form.elements.chapter.value)
+  });
+
+  function updatePreview(form) {
+    const plan = formPlan(form);
+    const box = form.querySelector('.plan-preview');
+    if (!plan.start) { box.textContent = '시작 날짜를 골라 주세요.'; return; }
+    box.textContent = [0, 1, 2].map((n) => {
+      const key = addDays(plan.start, n);
+      return `${prettyDate(key)}  ${label(passageFor([plan], key))}`;
+    }).join('\n');
+  }
+
+  function resetForm(form, plan) {
+    form.elements.book.value = plan.book;
+    fillChapters(form);
+    form.elements.chapter.value = plan.chapter;
+    form.elements.start.value = today;
+    updatePreview(form);
+  }
+
+  function setupForm(form) {
+    fillBookSelect(form.elements.book);
+    resetForm(form, { book: OLD_TESTAMENT_COUNT, chapter: 1 }); // 기본값: 마태복음 1장
+    form.elements.book.addEventListener('change', () => { fillChapters(form); updatePreview(form); });
+    form.elements.chapter.addEventListener('change', () => updatePreview(form));
+    form.elements.start.addEventListener('input', () => updatePreview(form));
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const plan = formPlan(form);
+      if (!plan.start) return;
+      const replacing = state.plans.length > 0;
+      if (replacing && !confirm(`${prettyDate(plan.start)}부터 ${label(plan)}(으)로 새로 배정할까요?`)) return;
+      state.plans = addPlan(state.plans, plan);
+      if (!persist()) return;
+      if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+      selected = plan.start;
+      show('day');
+    });
+  }
+
+  function renderSettings() {
+    const form = $('#view-settings .plan-form');
+    resetForm(form, passageFor(state.plans, today) || state.plans[state.plans.length - 1]);
+    $('#last-backup').textContent = state.lastBackup
+      ? `마지막 백업: ${state.lastBackup}`
+      : '아직 백업한 적이 없어요.';
+  }
+
+  /* ---------- 백업 / 복원 ---------- */
+  async function exportBackup() {
+    const name = `QT노트-백업-${today}.json`;
+    const text = JSON.stringify({ ...state, lastBackup: today }, null, 2);
+    const file = new File([text], name, { type: 'application/json' });
+    const touch = window.matchMedia('(pointer: coarse)').matches;
+    if (touch && navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file] });
+      } catch (err) {
+        if (err.name !== 'AbortError') toast('백업 파일을 저장하지 못했어요.');
+        return;
+      }
+    } else {
+      const url = URL.createObjectURL(file);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+    }
+    state.lastBackup = today;
+    persist();
+    renderSettings();
+  }
+
+  /* 같은 날짜의 기록은 더 최근에 수정한 쪽을 남긴다. */
+  async function importBackup(file) {
+    let incoming;
+    try {
+      incoming = sanitize(JSON.parse(await file.text()));
+    } catch (err) {
+      toast('QT노트 백업 파일이 아니에요.');
+      return;
+    }
+    const count = Object.keys(incoming.entries).length;
+    if (!confirm(`백업에 있는 기록 ${count}개를 불러올까요?\n같은 날짜는 더 최근에 쓴 내용이 남아요.`)) return;
+    for (const [key, e] of Object.entries(incoming.entries)) {
+      const mine = state.entries[key];
+      if (!mine || e.updatedAt > mine.updatedAt) state.entries[key] = e;
+    }
+    if (incoming.plans.length) state.plans = incoming.plans;
+    if (!persist()) return;
+    selected = today;
+    show(state.plans.length ? 'day' : 'setup');
+    toast('불러왔어요.');
+  }
+
+  /* ---------- 이벤트 ---------- */
+  const actions = {
+    prev: () => { selected = addDays(selected, -1); renderDay(); },
+    next: () => { selected = addDays(selected, 1); renderDay(); },
+    today: () => { selected = today; renderDay(); },
+    'prev-month': () => moveMonth(-1),
+    'next-month': () => moveMonth(1),
+    paste,
+    'use-plan': () => {
+      const planned = passageFor(state.plans, selected);
+      Object.assign(state.entries[selected], planned, { updatedAt: Date.now() });
+      persist();
+      renderDay();
+    },
+    export: exportBackup,
+    import: () => $('#import-file').click()
+  };
+
+  document.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-action]');
+    if (button) actions[button.dataset.action]();
+  });
+
+  $$('#tabs button').forEach((b) => b.addEventListener('click', () => {
+    if (b.dataset.tab === 'day') selected = today;
+    if (b.dataset.tab === 'calendar') calMonth = selected.slice(0, 7);
+    show(b.dataset.tab);
+  }));
+
+  ['#verse', '#memo'].forEach((id) => $(id).addEventListener('input', (event) => {
+    autoGrow(event.target);
+    saveEntry();
+  }));
+  $('#search').addEventListener('input', renderList);
+  $('#import-file').addEventListener('change', (event) => {
+    const file = event.target.files[0];
+    event.target.value = '';
+    if (file) importBackup(file);
+  });
+
+  /* 앱을 켜둔 채 날짜가 바뀌면 새 날짜의 페이지로 넘어간다. */
+  document.addEventListener('visibilitychange', () => {
+    const now = dateKey(new Date());
+    if (document.hidden || now === today) return;
+    const wasToday = selected === today;
+    today = now;
+    if (wasToday) {
+      selected = now;
+      if (!$('#view-day').hidden) renderDay();
+    }
+  });
+
+  $$('.plan-form').forEach(setupForm);
+  show(state.plans.length ? 'day' : 'setup');
+  if (storageBroken) toast('저장된 데이터를 읽지 못했어요. 백업 파일이 있다면 복원해 주세요.');
+
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+})();
