@@ -1,5 +1,5 @@
 /* 오프라인에서도 열리도록 앱 파일을 보관한다. 온라인일 때는 항상 최신 파일을 먼저 받는다. */
-const CACHE = 'qtnote-v6';
+const CACHE = 'qtnote-v7';
 const FILES = [
   './', 'index.html', 'styles.css', 'plan.js', 'sync.js', 'cloud-sync.js', 'firebase.js', 'app.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'
