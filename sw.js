@@ -1,7 +1,7 @@
 /* 오프라인에서도 열리도록 앱 파일을 보관한다. 온라인일 때는 항상 최신 파일을 먼저 받는다. */
-const CACHE = 'qtnote-v7';
+const CACHE = 'qtnote-v8';
 const FILES = [
-  './', 'index.html', 'styles.css', 'plan.js', 'sync.js', 'cloud-sync.js', 'firebase.js', 'app.js', 'manifest.webmanifest',
+  './', 'index.html', 'styles.css', 'plan.js', 'theme.js', 'sync.js', 'cloud-sync.js', 'firebase.js', 'app.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'
 ];
 const FONT_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];

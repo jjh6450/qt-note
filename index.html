@@ -8,6 +8,7 @@
   <meta name="robots" content="noindex">
   <meta name="theme-color" content="#f4eee2" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#1f1b17" media="(prefers-color-scheme: dark)">
+  <script src="theme.js"></script>
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="QT노트">
@@ -26,7 +27,7 @@
     <!-- 로그인 -->
     <section id="view-login" class="view" hidden>
       <div class="cover">
-        <img src="icons/icon-192.png?v=4" alt="" width="88" height="88">
+        <img src="icons/icon-192.png?v=4" alt="" width="88" height="88" data-app-icon>
         <h1>QT노트</h1>
         <p>하루 한 장, 말씀과 함께 쓰는 다이어리</p>
       </div>
@@ -44,7 +45,7 @@
     <!-- 처음 시작 -->
     <section id="view-setup" class="view" hidden>
       <div class="cover">
-        <img src="icons/icon-192.png?v=4" alt="" width="88" height="88">
+        <img src="icons/icon-192.png?v=4" alt="" width="88" height="88" data-app-icon>
         <h1>QT노트</h1>
         <p>하루 한 장, 말씀과 함께 쓰는 다이어리</p>
       </div>
@@ -146,6 +147,48 @@
       <div id="list"></div>
     </section>
 
+    <!-- 꾸미기 -->
+    <section id="view-style" class="view" hidden>
+      <header class="title-head"><h1>꾸미기</h1></header>
+      <p class="hint" style="margin-top:-8px">고른 모양은 내 계정에 저장돼서 어느 기기에서나 같게 보여요.</p>
+
+      <div class="card">
+        <h2>테마</h2>
+        <div class="swatches" id="theme-list" style="margin-top:12px"></div>
+      </div>
+
+      <div class="card">
+        <h2>색 바꾸기</h2>
+        <div class="row"><span>강조색</span><input type="color" id="pref-accent" aria-label="강조색"></div>
+        <div class="row"><span>배경색</span><input type="color" id="pref-bg" aria-label="배경색"></div>
+        <p class="hint">글자가 잘 보이도록 글자색은 자동으로 맞춰져요.</p>
+        <button class="btn outline" data-action="reset-colors">테마 색으로 되돌리기</button>
+      </div>
+
+      <div class="card">
+        <h2>글꼴과 글씨 크기</h2>
+        <div class="form-stack" style="margin-top:12px">
+          <label>제목·말씀<select id="pref-serif"></select></label>
+          <label>본문·메모<select id="pref-sans"></select></label>
+        </div>
+        <p class="font-sample"><b>태초에 하나님이 천지를 창조하시니라</b><span>오늘 말씀을 통해 깨달은 것을 적어보세요.</span></p>
+        <div class="segment" id="pref-size" role="group" aria-label="글씨 크기" style="margin-top:12px"></div>
+      </div>
+
+      <div class="card">
+        <h2>아이콘</h2>
+        <img class="big-icon" id="icon-preview" alt="" width="96" height="96">
+        <div class="swatches" id="icon-list"></div>
+        <div class="row"><span>위쪽 배경</span><input type="color" id="icon-c1" aria-label="아이콘 위쪽 배경색"></div>
+        <div class="row"><span>아래쪽 배경</span><input type="color" id="icon-c2" aria-label="아이콘 아래쪽 배경색"></div>
+        <div class="row"><span>십자가</span><input type="color" id="icon-c3" aria-label="십자가 색"></div>
+        <button class="btn outline" data-action="reset-icon-colors">아이콘 색 되돌리기</button>
+        <p class="hint">앱 안과 브라우저 탭에는 바로 적용돼요. <b>이미 홈 화면에 있는 아이콘은 자동으로 바뀌지 않아요.</b> 홈 화면에서 앱을 지우고 다시 추가하면 새 아이콘이 적용돼요. 지우기 전에 동기화가 끝났는지 꼭 확인하세요.</p>
+      </div>
+
+      <button class="btn link" data-action="reset-style" style="display:block;margin:0 auto">모두 처음 모양으로</button>
+    </section>
+
     <!-- 설정 -->
     <section id="view-settings" class="view" hidden>
       <header class="title-head"><h1>설정</h1></header>
@@ -211,6 +254,7 @@
     <button data-tab="day"><span>✎</span>오늘</button>
     <button data-tab="calendar"><span>▦</span>달력</button>
     <button data-tab="list"><span>☰</span>기록</button>
+    <button data-tab="style"><span>◐</span>꾸미기</button>
     <button data-tab="settings"><span>⚙︎</span>설정</button>
   </nav>
 

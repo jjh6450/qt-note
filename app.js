@@ -113,6 +113,7 @@
     if (view === 'calendar') renderCalendar();
     if (view === 'list') renderList();
     if (view === 'settings') renderSettings();
+    if (view === 'style') renderStyle();
     window.scrollTo(0, 0);
   }
 
@@ -574,6 +575,86 @@
     setSyncMessage('');
   }
 
+  /* ---------- 꾸미기 ---------- */
+  const Theme = window.QTTheme;
+  let prefs = Theme.load();
+
+  /* 바꾼 설정을 저장하고 화면에 적용한다. fromServer가 true면 받은 시각을 그대로 유지한다. */
+  function setPrefs(patch, fromServer) {
+    prefs = Theme.cleanPrefs({ ...prefs, ...patch, at: fromServer ? patch.at : Date.now() });
+    Theme.save(prefs);
+    Theme.apply(prefs);
+    Theme.applyIcon(prefs);
+    if (!$('#view-style').hidden) renderStyle();
+    if (!fromServer) scheduleSync();
+  }
+
+  function swatchButton(node, text, pressed, onClick) {
+    const b = element('button', 'swatch');
+    b.type = 'button';
+    b.setAttribute('aria-pressed', String(pressed));
+    b.append(node, element('span', '', text));
+    b.addEventListener('click', onClick);
+    return b;
+  }
+
+  function renderStyle() {
+    const themes = $('#theme-list');
+    themes.textContent = '';
+    const chips = (colors) => {
+      const row = element('div', 'chips');
+      for (const color of colors) { const i = element('i'); i.style.background = color; row.appendChild(i); }
+      return row;
+    };
+    const T = Theme.THEMES;
+    const entries = [['auto', '자동', [T.paper.bg, T.paper.accent, T.night.bg, T.night.accent]]]
+      .concat(Theme.THEME_IDS.map((id) => [id, T[id].name, [T[id].bg, T[id].paper, T[id].accent]]));
+    for (const [id, name, colors] of entries) {
+      themes.appendChild(swatchButton(chips(colors), name, prefs.theme === id,
+        () => setPrefs({ theme: id, accent: null, bg: null })));
+    }
+    const base = prefs.theme === 'auto' ? document.documentElement.dataset.theme : prefs.theme;
+    const shown = Theme.palette(base, { accent: prefs.accent, bg: prefs.bg });
+    $('#pref-accent').value = shown.accent;
+    $('#pref-bg').value = shown.bg;
+
+    for (const [id, key] of [['#pref-serif', 'serif'], ['#pref-sans', 'sans']]) {
+      const select = $(id);
+      if (!select.options.length) for (const [fid, f] of Object.entries(Theme.FONTS)) select.appendChild(new Option(f.name, fid));
+      select.value = prefs[key];
+    }
+    const sizes = $('#pref-size');
+    sizes.textContent = '';
+    for (const [value, name] of Object.entries(Theme.SIZES)) {
+      const b = element('button', '', name);
+      b.type = 'button';
+      b.setAttribute('aria-pressed', String(prefs.size === Number(value)));
+      b.addEventListener('click', () => setPrefs({ size: Number(value) }));
+      sizes.appendChild(b);
+    }
+
+    const icons = $('#icon-list');
+    icons.textContent = '';
+    for (const id of Theme.ICON_IDS) {
+      const img = element('img', 'icon-preview');
+      img.alt = '';
+      img.width = img.height = 56;
+      Theme.iconPng({ icon: id, iconColors: null }, 112).then((url) => { img.src = url; });
+      icons.appendChild(swatchButton(img, Theme.ICONS[id].name, prefs.icon === id,
+        () => setPrefs({ icon: id, iconColors: null })));
+    }
+    const colors = prefs.iconColors || Theme.ICONS[prefs.icon].colors;
+    ['#icon-c1', '#icon-c2', '#icon-c3'].forEach((id, i) => { $(id).value = colors[i]; });
+    Theme.iconPng(prefs, 192).then((url) => { $('#icon-preview').src = url; });
+  }
+
+  $('#pref-accent').addEventListener('input', (e) => setPrefs({ accent: e.target.value }));
+  $('#pref-bg').addEventListener('input', (e) => setPrefs({ bg: e.target.value }));
+  $('#pref-serif').addEventListener('change', (e) => setPrefs({ serif: e.target.value }));
+  $('#pref-sans').addEventListener('change', (e) => setPrefs({ sans: e.target.value }));
+  ['#icon-c1', '#icon-c2', '#icon-c3'].forEach((id) => $(id).addEventListener('input', () =>
+    setPrefs({ iconColors: ['#icon-c1', '#icon-c2', '#icon-c3'].map((i) => $(i).value) })));
+
   /* ---------- 로그인과 실시간 동기화 ---------- */
   let firebase = null;
   let firebaseLoading = false;
@@ -629,6 +710,9 @@
       saveMeta: () => { if (cloudMeta === meta) saveCloudMeta(meta); },
       getLocal: () => state,
       parse: sanitize,
+      getPrefs: () => prefs,
+      setPrefs: (p) => setPrefs(p, true),
+      parsePrefs: Theme.cleanPrefs,
       waitUntilIdle,
       onStatus: cloudStatus,
       apply: (merged) => {
@@ -737,6 +821,11 @@
       selected = today;
     }
     account = null;
+    // 로그아웃하면 이 기기의 모양은 기본으로 돌아가, 다음 사람에게 보이지 않는다.
+    prefs = Theme.cleanPrefs(null);
+    Theme.save(prefs);
+    Theme.apply(prefs);
+    Theme.applyIcon(prefs);
     setCloudMessage('');
     setSyncMessage('');
     show('login');
@@ -753,6 +842,9 @@
     paste,
     complete,
     'close-celebrate': () => { $('#celebrate').hidden = true; },
+    'reset-colors': () => setPrefs({ accent: null, bg: null }),
+    'reset-icon-colors': () => setPrefs({ iconColors: null }),
+    'reset-style': () => { if (confirm('꾸민 모양을 모두 처음으로 되돌릴까요?')) setPrefs({ ...Theme.DEFAULT_PREFS }); },
     'use-plan': () => {
       const planned = passageFor(state.plans, selected);
       Object.assign(state.entries[selected], planned, { updatedAt: Date.now(), done: false });
@@ -798,6 +890,12 @@
   window.addEventListener('storage', (event) => {
     if (event.key === SYNC_KEY) { sync = loadSync(); renderSync(); }
     if (event.key === CLOUD_KEY && !event.newValue) { cloudMeta = null; show('login'); renderSync(); }
+    if (event.key === Theme.PREFS_KEY) {
+      prefs = Theme.load();
+      Theme.apply(prefs);
+      Theme.applyIcon(prefs);
+      if (!$('#view-style').hidden) renderStyle();
+    }
     if (event.key !== STORE_KEY) return;
     const before = JSON.stringify([state.plans, state.entries]);
     state = load();
@@ -828,6 +926,7 @@
   $$('.ios-only').forEach((el) => { el.hidden = !isIOS; });
 
   $$('.plan-form').forEach(setupForm);
+  Theme.applyIcon(prefs);
   // 로그인한 적이 있는 기기는 인터넷이 없어도 바로 들어간다.
   if (usesCloud()) enterApp();
   else show('login');

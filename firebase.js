@@ -37,6 +37,9 @@
               }, on.error),
               dbSdk.onSnapshot(ref('meta/plan'), options, (snap) => {
                 if (!snap.metadata.fromCache) on.plan(snap.exists() ? snap.data() : null);
+              }, on.error),
+              dbSdk.onSnapshot(ref('meta/prefs'), options, (snap) => {
+                if (!snap.metadata.fromCache && on.prefs) on.prefs(snap.exists() ? snap.data() : null);
               }, on.error)
             ];
             return () => stops.forEach((stop) => stop());

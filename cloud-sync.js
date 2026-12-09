@@ -6,11 +6,13 @@
 (function (root) {
   const emptyData = () => ({ plans: [], plansAt: 0, entries: {}, deleted: {} });
 
-  function create({ backend, sync, meta, saveMeta, getLocal, apply, parse, waitUntilIdle, onStatus, now = Date.now }) {
+  function create({ backend, sync, meta, saveMeta, getLocal, apply, parse, getPrefs, setPrefs, parsePrefs, waitUntilIdle, onStatus, now = Date.now }) {
     const latest = {};          // 서버에서 마지막으로 확인한 날짜별 문서
     let latestPlan = null;
     let entriesReady = false;
     let planReady = false;
+    let latestPrefs = null;
+    let prefsReady = !getPrefs; // 설정 동기화를 쓰지 않으면 기다리지 않는다.
     let stopped = false;
     let unsubscribe = null;
     let chain = Promise.resolve();
@@ -69,6 +71,24 @@
       }
     }
 
+    /* 꾸민 모양은 나중에 바꾼 쪽을 따른다. 이 기기에서 처음 로그인하면 계정에 저장된 모양이 우선이다. */
+    async function receivePrefs() {
+      if (!getPrefs || !latestPrefs) return;
+      const server = parsePrefs(latestPrefs);
+      if (server.at > getPrefs().at) setPrefs(server);
+    }
+
+    async function pushPrefs() {
+      if (!getPrefs) return;
+      const mine = getPrefs();
+      if (!(mine.at > 0) || (latestPrefs && parsePrefs(latestPrefs).at >= mine.at)) return;
+      latestPrefs = await backend.transact('meta/prefs', (server) => {
+        const current = getPrefs();
+        if (server && parsePrefs(server).at >= current.at) return undefined;
+        return { ...current };
+      });
+    }
+
     const dirtyKeys = () => Object.entries(sync.revisions(getLocal()))
       .filter(([key, rev]) => meta.base[key] !== rev).map(([key]) => key);
 
@@ -105,7 +125,7 @@
     /* 이 기기에서 아직 올리지 않은 내용을 올린다. */
     function flush() {
       return enqueue(async () => {
-        if (!entriesReady || !planReady) return;
+        if (!entriesReady || !planReady || !prefsReady) return;
         if (!backend.isOnline()) { onStatus('offline'); return; }
         const keys = dirtyKeys();
         if (keys.length) onStatus('saving');
@@ -116,6 +136,8 @@
         // 동기화 완료를 알리기 전에 계정의 시작 본문부터 적용한다.
         await receivePlan();
         await pushPlan();
+        await receivePrefs();
+        await pushPrefs();
         meta.planSynced = true;
         saveMeta();
         onStatus('synced');
@@ -138,6 +160,12 @@
           enqueue(receivePlan);
           flush();
         },
+        prefs(doc) {
+          latestPrefs = doc;
+          prefsReady = true;
+          enqueue(receivePrefs);
+          flush();
+        },
         offline() { onStatus('offline'); },
         error(err) { onStatus('error', err); }
       });
@@ -148,7 +176,7 @@
       if (unsubscribe) unsubscribe();
     }
 
-    const pending = () => !entriesReady || !planReady || dirtyKeys().length > 0;
+    const pending = () => !entriesReady || !planReady || !prefsReady || dirtyKeys().length > 0;
 
     return { start, stop, flush, pending };
   }
