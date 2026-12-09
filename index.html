@@ -79,22 +79,18 @@
     <section id="view-day" class="view" hidden>
       <header class="day-head">
         <button class="nav-arrow" data-action="prev" aria-label="이전 날">‹</button>
-        <div>
-          <p id="day-year"></p>
-          <h1 id="day-date"></h1>
-        </div>
-        <button class="nav-arrow" data-action="next" aria-label="다음 날">›</button>
+        <h1><small id="day-year"></small> <span id="day-date"></span></h1>
+        <span class="head-end">
+          <button class="nav-arrow icon" data-action="open-style" aria-label="꾸미기">🎨</button>
+          <button class="nav-arrow" data-action="next" aria-label="다음 날">›</button>
+        </span>
       </header>
-      <div class="day-tools">
-        <button id="go-today" class="chip" data-action="today" hidden>오늘로 돌아가기</button>
-        <button class="chip" data-action="open-style">🎨 꾸미기</button>
-      </div>
+      <button id="go-today" class="chip" data-action="today" hidden>오늘로 돌아가기</button>
 
       <article class="page">
         <div class="ribbon" aria-hidden="true"></div>
         <span class="corner bl" aria-hidden="true"></span><span class="corner br" aria-hidden="true"></span>
         <div class="passage">
-          <p class="eyebrow" id="passage-eyebrow">오늘의 말씀</p>
           <h2 id="passage-title"></h2>
           <div class="read-buttons">
             <!-- 아이폰 단축어 '갓피플성경'을 실행한다 -->
@@ -114,15 +110,15 @@
 
         <div id="editor">
           <div class="field-head">
-            <label for="verse">✦ 오늘의 요절</label>
+            <label for="verse">요절</label>
             <button class="btn small" data-action="paste">붙여넣기</button>
           </div>
-          <textarea id="verse" class="verse" rows="3" placeholder="마음에 남은 말씀을 복사해서 붙여넣으세요"></textarea>
+          <textarea id="verse" class="verse" rows="2" placeholder="마음에 남은 말씀을 복사해서 붙여넣으세요"></textarea>
 
           <div class="field-head">
-            <label for="memo">✎ 깨달은 바</label>
+            <label for="memo">깨달은 바</label>
           </div>
-          <textarea id="memo" class="lined" rows="8" placeholder="말씀을 통해 깨달은 것을 적어보세요"></textarea>
+          <textarea id="memo" class="lined" rows="6" placeholder="말씀을 통해 깨달은 것을 적어보세요"></textarea>
 
           <p id="save-status" role="status"></p>
           <p class="sync-status"></p>
@@ -145,24 +141,20 @@
       </header>
       <div class="segment" id="cal-mode" role="group" aria-label="도장 종류" hidden></div>
       <div class="stats">
-        <div><strong id="stat-streak">0</strong><span>연속 묵상</span></div>
-        <div><strong id="stat-month">0</strong><span>이 달의 성공</span></div>
-        <div><strong id="stat-total">0</strong><span>전체 성공</span></div>
+        <span>연속 <strong id="stat-streak">0</strong></span>
+        <span>이 달 <strong id="stat-month">0</strong></span>
+        <span>전체 <strong id="stat-total">0</strong></span>
       </div>
-      <div class="card progress">
-        <p id="progress-text"></p>
-        <div class="track"><div id="progress-bar"></div></div>
-      </div>
+      <p id="progress-text" class="hint center"></p>
       <div class="card calendar">
         <div class="weekdays"><span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span></div>
         <div id="cal-grid"></div>
       </div>
-      <p class="hint center">QT를 완료하면 아멘 도장, 7일 연속마다 금색 ★ 도장!<br>진한 점은 작성 중, 흐린 점은 비어 있는 날이에요. 날짜를 누르면 페이지가 열려요.</p>
     </section>
 
     <!-- 기록 모아보기 -->
     <section id="view-list" class="view" hidden>
-      <header class="title-head"><h1>나의 묵상 기록</h1></header>
+      <header class="title-head"><h1>기록</h1></header>
       <input id="search" type="search" placeholder="말씀, 메모, 성경 이름 검색" aria-label="기록 검색">
       <div id="list"></div>
     </section>
@@ -171,7 +163,6 @@
     <section id="view-style" class="view" hidden>
       <header class="title-head"><h1>꾸미기</h1></header>
       <button class="btn link" data-action="close-style-page" style="margin-top:-12px">← 오늘로 돌아가기</button>
-      <p class="hint" style="margin-top:-8px">고른 모양은 내 계정에 저장돼서 어느 기기에서나 같게 보여요.</p>
 
       <div class="card">
         <h2>테마</h2>
@@ -187,7 +178,6 @@
         <h2>색 바꾸기</h2>
         <div class="row"><span>강조색</span><input type="color" id="pref-accent" aria-label="강조색"></div>
         <div class="row"><span>배경색</span><input type="color" id="pref-bg" aria-label="배경색"></div>
-        <p class="hint">글자가 잘 보이도록 글자색은 자동으로 맞춰져요.</p>
         <button class="btn outline" data-action="reset-colors">테마 색으로 되돌리기</button>
       </div>
 
@@ -197,7 +187,6 @@
           <label>제목·말씀<select id="pref-serif"></select></label>
           <label>본문·메모<select id="pref-sans"></select></label>
         </div>
-        <p class="font-sample"><b>태초에 하나님이 천지를 창조하시니라</b><span>오늘 말씀을 통해 깨달은 것을 적어보세요.</span></p>
         <div class="segment" id="pref-size" role="group" aria-label="글씨 크기" style="margin-top:12px"></div>
       </div>
 
@@ -209,7 +198,7 @@
         <div class="row"><span>아래쪽 배경</span><input type="color" id="icon-c2" aria-label="아이콘 아래쪽 배경색"></div>
         <div class="row"><span>십자가</span><input type="color" id="icon-c3" aria-label="십자가 색"></div>
         <button class="btn outline" data-action="reset-icon-colors">아이콘 색 되돌리기</button>
-        <p class="hint">앱 안과 브라우저 탭에는 바로 적용돼요. <b>이미 홈 화면에 있는 아이콘은 자동으로 바뀌지 않아요.</b> 홈 화면에서 앱을 지우고 다시 추가하면 새 아이콘이 적용돼요. 지우기 전에 동기화가 끝났는지 꼭 확인하세요.</p>
+        <p class="hint">홈 화면에 이미 있는 아이콘은 지우고 다시 추가해야 바뀌어요.</p>
       </div>
 
       <button class="btn link" data-action="reset-style" style="display:block;margin:0 auto">모두 처음 모양으로</button>
@@ -229,13 +218,8 @@
         <h2>내 계정</h2>
         <div id="account" hidden>
           <p class="hint" id="account-email"></p>
-          <p class="hint">쓴 내용은 자동으로 동기화돼요.</p>
           <button class="btn outline" data-action="logout">로그아웃</button>
           <button class="btn link" data-action="logout-erase">로그아웃하고 이 기기의 기록 지우기</button>
-          <p class="hint">다른 사람의 컴퓨터에서는 ‘기록 지우기’로 로그아웃하세요.</p>
-          <hr>
-          <p class="hint"><a href="terms.html" target="_blank" rel="noopener">이용약관</a> · <a href="privacy.html" target="_blank" rel="noopener">개인정보처리방침</a></p>
-          <button class="btn link danger" data-action="withdraw">회원 탈퇴</button>
         </div>
         <p class="sync-status" role="status"></p>
       </div>
@@ -250,38 +234,28 @@
 
       <form class="card plan-form">
         <h2>시작 본문 다시 정하기</h2>
-        <p class="hint">정한 날짜부터 하루 한 장씩 새로 배정돼요. 그 전 날짜의 배정과 이미 쓴 기록은 그대로 남아요.</p>
-        <label>성경<select name="book"></select></label>
-        <label>장<select name="chapter"></select></label>
-        <label>시작 날짜<input type="date" name="start" required></label>
+        <span class="pick"><select name="book" aria-label="성경"></select><select name="chapter" aria-label="장"></select></span>
+        <input type="date" name="start" required aria-label="시작 날짜">
         <p class="plan-preview"></p>
         <button type="submit" class="btn primary">이대로 적용하기</button>
       </form>
 
-      <div class="card">
-        <h2>백업과 복원</h2>
-        <p class="hint">앱을 지우거나 브라우저 데이터를 삭제하면 이 기기의 기록이 사라져요. 가끔 백업 파일을 보관해 주세요.</p>
+      <details class="card fold">
+        <summary>백업과 복원</summary>
         <p class="hint" id="last-backup"></p>
-        <button class="btn primary" data-action="export">백업 파일 저장</button>
+        <button class="btn outline" data-action="export">백업 파일 저장</button>
         <button class="btn outline" data-action="import">백업 파일 불러오기</button>
-      </div>
+      </details>
 
-      <div class="card ios-only" hidden>
-        <h2>갓피플성경 버튼 연결</h2>
-        <p class="hint">처음 한 번만 아이폰에서 설정하면 돼요.</p>
-        <ol class="hint">
-          <li><b>단축어</b> 앱을 열고 <b>+</b>를 누르기</li>
-          <li><b>앱 열기</b> 동작을 추가하고, 열 앱으로 <b>갓피플성경</b> 선택하기</li>
-          <li>단축어 이름을 <b>갓피플성경</b>으로 바꾸고 저장하기 (띄어쓰기 없이)</li>
-        </ol>
-        <p class="hint">버튼을 누르면 앱이 열려요. 오늘의 장은 앱에서 골라 주세요.</p>
-      </div>
+      <details class="card fold">
+        <summary>앱으로 설치 · 갓피플 연결</summary>
+        <p class="hint"><b>아이폰</b> Safari → 공유 → ‘홈 화면에 추가’<br><b>안드로이드</b> Chrome → ⋮ → ‘앱 설치’</p>
+        <div class="ios-only" hidden>
+          <p class="hint"><b>갓피플성경 버튼</b> (아이폰, 한 번만): 단축어 앱 → ＋ → ‘앱 열기’로 갓피플성경 선택 → 이름을 <b>갓피플성경</b>으로 저장</p>
+        </div>
+      </details>
 
-      <div class="card">
-        <h2>휴대폰에 앱으로 설치</h2>
-        <p class="hint"><b>아이폰</b> Safari에서 열기 → 공유 버튼 → ‘홈 화면에 추가’</p>
-        <p class="hint"><b>안드로이드</b> Chrome에서 열기 → ⋮ 메뉴 → ‘앱 설치’ 또는 ‘홈 화면에 추가’</p>
-      </div>
+      <p class="hint center legal"><a href="terms.html" target="_blank" rel="noopener">이용약관</a> · <a href="privacy.html" target="_blank" rel="noopener">개인정보처리방침</a> · <button class="btn link danger" data-action="withdraw">회원 탈퇴</button></p>
     </section>
   </main>
 
@@ -297,7 +271,6 @@
     <div class="sheet-backdrop" data-action="close-style"></div>
     <div class="sheet" role="dialog" aria-label="꾸미기">
       <div class="sheet-head"><b>꾸미기</b><button class="btn link" data-action="close-style">닫기</button></div>
-      <p class="hint">바꾸면 바로 적용되고, 내 계정에 저장돼요.</p>
       <div class="swatches" id="q-themes"></div>
       <div id="q-deco"></div>
       <div class="row"><span>강조색</span><input type="color" id="q-accent" aria-label="강조색"></div>

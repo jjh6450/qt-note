@@ -141,7 +141,7 @@
     paw: ['발자국', '🐾'], ribbon: ['리본', '🎀'], cloud: ['구름', '☁️'], dove: ['비둘기', '🕊️'], cross: ['십자가', '✝️']
   };
   const STAMPS = { round: '동그라미', square: '둥근 네모', flower: '꽃', heart: '하트', star: '별' };
-  const HIGHLIGHTS = { soft: ['기본', null], yellow: ['노랑', '#ffe066'], pink: ['분홍', '#ffb3c7'], mint: ['민트', '#a8e6cf'], sky: ['하늘', '#a9d6ff'] };
+  const HIGHLIGHTS = { yellow: ['노랑', '#ffe066'], pink: ['분홍', '#ffb3c7'], mint: ['민트', '#a8e6cf'], sky: ['하늘', '#a9d6ff'], soft: ['테마색', null] };
 
   const pct = (n) => `${(Math.round(n * 10) / 10)}%`;
   const polygon = (points) => `polygon(${points.map(([x, y]) => `${pct(x)} ${pct(y)}`).join(',')})`;
@@ -175,7 +175,7 @@
     theme: 'auto', accent: null, bg: null, // theme: 'auto'는 기기의 밝은/어두운 화면 설정을 따른다
     serif: 'gowun-batang', sans: 'gowun-dodum', size: 1,
     icon: 'glass', iconColors: null,
-    paper: 'lined', tape: 'none', frame: 'none', corner: 'none', stamp: 'round', hl: 'soft',
+    paper: 'lined', tape: 'none', frame: 'none', corner: 'none', stamp: 'round', hl: 'yellow',
     at: 0
   };
 

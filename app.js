@@ -150,8 +150,6 @@
     if (differs) $('#mismatch-text').textContent = `지금 계획에서 이 날의 본문은 ${label(planned)}이에요.`;
 
     if (!passage) return;
-    $('#passage-eyebrow').textContent =
-      selected === today ? '오늘의 말씀' : selected > today ? '예정된 말씀' : '이 날의 말씀';
     $('#passage-title').textContent = label(passage);
     $('#passage-link').href = readUrl(passage);
     $('#verse').value = entry ? entry.verse : '';
@@ -297,7 +295,6 @@
       grid.appendChild(cell);
     }
     $('#progress-text').textContent = `${m}월 전원 완료 ${full}일 · 내가 한 날 ${mine}일 (그룹 ${info.total}명)`;
-    $('#progress-bar').style.width = `${(full / days) * 100}%`;
   }
 
   function renderCalendar() {
@@ -339,7 +336,6 @@
     $('#progress-text').textContent = monthCount === days
       ? `🏆 ${m}월 개근! ${days}일 모두 성공했어요`
       : `${m}월 도장 ${monthCount} / ${days}`;
-    $('#progress-bar').style.width = `${(monthCount / days) * 100}%`;
   }
 
   function moveMonth(n) {
@@ -757,7 +753,7 @@
       prev.style.background = hue || 'var(--soft)';
       hls.appendChild(swatchButton(prev, name, prefs.hl === id, pick('hl', id)));
     }
-    section('요절 형광펜', hls);
+    section('요절 포스트잇', hls);
   }
 
   function renderQuick() {
