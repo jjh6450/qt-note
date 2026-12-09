@@ -1,0 +1,60 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function groupPath(gid) { return /databases/$(database)/documents/groups/$(gid); }
+    function isMember(gid) { return signedIn() && exists(/databases/$(database)/documents/groups/$(gid)/members/$(request.auth.uid)); }
+    function isLeader(gid) { return signedIn() && get(groupPath(gid)).data.leaderUid == request.auth.uid; }
+
+    // 내 기록: 본인만
+    match /users/{uid}/{document=**} {
+      allow read, write: if signedIn() && request.auth.uid == uid;
+    }
+
+    // 소그룹
+    match /groups/{gid} {
+      allow get: if signedIn();
+      allow create: if signedIn() && request.resource.data.leaderUid == request.auth.uid;
+      allow update: if signedIn() && resource.data.leaderUid == request.auth.uid
+                    && request.resource.data.leaderUid == request.auth.uid;
+      allow delete: if signedIn() && resource.data.leaderUid == request.auth.uid;
+
+      match /members/{uid} {
+        allow read: if isMember(gid);
+        allow create: if signedIn() && request.auth.uid == uid && (
+          (request.resource.data.role == 'leader' && isLeader(gid)) ||
+          (request.resource.data.role == 'member'
+            && exists(/databases/$(database)/documents/invites/$(gid + '_' + request.resource.data.inviteKey)))
+        );
+        // 본인은 별명과 공유 선택만 바꿀 수 있고, 역할은 바꿀 수 없다.
+        allow update: if signedIn() && request.auth.uid == uid
+                      && request.resource.data.role == resource.data.role;
+        allow delete: if signedIn() && (request.auth.uid == uid || isLeader(gid));
+      }
+
+      match /days/{dayId} {
+        allow read: if isMember(gid);
+        // 내용(verse, memo)은 그룹장이 ‘내용 공유 가능’으로 정한 그룹에서만 올릴 수 있다.
+        allow create, update: if isMember(gid)
+          && request.resource.data.uid == request.auth.uid
+          && dayId == request.resource.data.date + '_' + request.auth.uid
+          && (get(groupPath(gid)).data.scope == 'content'
+              || !request.resource.data.keys().hasAny(['verse', 'memo', 'passage']));
+        allow delete: if isMember(gid) && (resource.data.uid == request.auth.uid || isLeader(gid));
+      }
+    }
+
+    // 초대: 문서 이름이 ‘그룹_전화번호해시’라서, 번호를 아는 사람만 존재 여부를 확인할 수 있다.
+    match /invites/{inviteId} {
+      allow get: if signedIn();
+      allow list: if signedIn() && isLeader(resource.data.gid);
+      allow create: if signedIn() && isLeader(request.resource.data.gid)
+                    && inviteId == request.resource.data.gid + '_' + request.resource.data.key;
+      allow delete: if signedIn() && (
+        isLeader(resource.data.gid) ||
+        get(/databases/$(database)/documents/groups/$(resource.data.gid)/members/$(request.auth.uid)).data.inviteKey == resource.data.key
+      );
+    }
+  }
+}

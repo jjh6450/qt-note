@@ -369,3 +369,32 @@ textarea::placeholder { color: var(--muted); opacity: .65; }
 .check { align-items: flex-start; }
 .btn.link.danger { color: #b3261e; }
 #login-info { color: var(--accent-text); }
+
+/* 소그룹 */
+#tabs button { font-size: .72rem; }
+.group-list { display: grid; gap: 10px; margin-bottom: 12px; }
+.group-row { display: flex; align-items: center; gap: 14px; text-align: left; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--paper); width: 100%; }
+.group-row-text { display: grid; gap: 2px; }
+.group-row-text small { color: var(--muted); }
+.stamp.partial { background: conic-gradient(color-mix(in srgb, var(--ribbon) 38%, var(--paper)) calc(var(--p) * 1%), var(--paper) 0); }
+.stamp.mini-g { width: 44px; height: 44px; font-size: 12px; flex: none; }
+.stamp.tiny { width: 34px; height: 34px; font-size: 9px; border-width: 1.5px; margin: 0 auto; }
+.group-stamp { text-align: center; }
+.week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin: 12px 0; }
+.week-day { display: grid; gap: 2px; justify-items: center; border: 1px solid transparent; border-radius: 10px; padding: 4px 0; background: none; color: var(--muted); }
+.week-day.sel { border-color: var(--accent); }
+.members { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.member-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.member-head .ok { margin-left: auto; color: var(--accent-text); font-weight: 600; }
+.member-head .wait { margin-left: auto; color: var(--muted); }
+.badge { font-size: .72rem; padding: 1px 7px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); }
+.badge.soft { background: var(--line); color: var(--ink); }
+.shared { margin: 6px 0 0; padding: 8px 10px; border-left: 3px solid var(--accent); background: var(--paper); border-radius: 6px; font-size: .92rem; }
+.shared blockquote { margin: 4px 0; font-family: var(--serif); }
+.shared p { margin: 4px 0 0; white-space: pre-wrap; }
+.btn-row { display: flex; gap: 8px; }
+.btn-row .btn { flex: 1; text-align: center; }
+.btn.small { font-size: .8rem; padding: 2px 8px; margin-left: 4px; }
+.invites { padding-left: 18px; }
+.pick { display: flex; gap: 8px; }
+.pick select { flex: 1; }

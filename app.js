@@ -60,6 +60,7 @@
   function persist() {
     try {
       localStorage.setItem(STORE_KEY, JSON.stringify(state));
+      if (window.QTGroupsUI) window.QTGroupsUI.notify();
       return true;
     } catch (err) {
       toast('저장하지 못했어요. 저장 공간이나 비공개 모드를 확인해 주세요.');
@@ -116,6 +117,7 @@
     if (view === 'list') renderList();
     if (view === 'settings') renderSettings();
     if (view === 'style') renderStyle();
+    if (view === 'groups') window.QTGroupsUI.render();
     window.scrollTo(0, 0);
   }
 
@@ -741,6 +743,7 @@
     if (!account) {
       if (engine) engine.stop();
       engine = null;
+      window.QTGroupsUI.setUser(null);
       setCloudMessage('');
       if ($('#view-login').hidden) show('login');
       return;
@@ -751,6 +754,10 @@
       saveCloudMeta(cloudMeta);
     }
     startEngine();
+    window.QTGroupsUI.setUser(account);
+    if (localStorage.getItem('qtnote.pendingJoin') && state.plans.length) {
+      setTimeout(() => { show('groups'); window.QTGroupsUI.openPending(); }, 700);
+    }
     // 이 기기에 이미 기록이 있으면 불러오기를 기다리지 않고 들어간다.
     if (!$('#view-login').hidden && state.plans.length) enterApp();
   }
@@ -888,7 +895,9 @@
       await firebase.deleteAccount(password);
     } catch (err) {
       startEngine();
-      alert(err.code === 'auth/invalid-credential' || err.code === 'auth/wrong-password'
+      alert(err.code === 'qt/group-leader'
+        ? '그룹장으로 있는 소그룹이 있어요. 먼저 소그룹을 삭제한 뒤 탈퇴해 주세요.'
+        : err.code === 'auth/invalid-credential' || err.code === 'auth/wrong-password'
         ? '비밀번호가 맞지 않아요.'
         : '탈퇴하지 못했어요. 인터넷 연결을 확인하고 다시 해주세요.');
       return;
@@ -1002,6 +1011,25 @@
   // 누르는 순간 입력창의 포커스가 풀리면 하단 탭이 다시 나타나 터치를 가로챈다.
   $('#complete').addEventListener('mousedown', (event) => event.preventDefault());
   $('#search').addEventListener('input', renderList);
+  window.QTGroupsUI.init({
+    today: () => today,
+    toast,
+    label,
+    readUrl,
+    prettyDate,
+    getFirebase: () => firebase,
+    getEntries: () => Object.fromEntries(Object.entries(state.entries).map(([key, e]) => [key, {
+      done: Boolean(e.done), verse: e.verse, memo: e.memo, passage: label({ book: e.book, chapter: e.chapter })
+    }])),
+    applyPlan(plan) {
+      state.plans = addPlan(state.plans, plan);
+      state.plansAt = Date.now();
+      if (!persist()) return;
+      scheduleSync();
+      selected = plan.start;
+      show('day');
+    }
+  });
   $('#login-form').addEventListener('submit', login);
   $$('#auth-mode button').forEach((b) => b.addEventListener('click', () => setAuthMode(b.dataset.mode)));
   $('#login-form').elements['agree-all'].addEventListener('change', (event) => {

@@ -42,8 +42,22 @@
         if (!user) throw Object.assign(new Error('no user'), { code: 'auth/no-current-user' });
         await authSdk.reauthenticateWithCredential(user, authSdk.EmailAuthProvider.credential(user.email, password));
         const base = `users/${user.uid}`;
+        // 소그룹: 그룹장은 먼저 그룹을 없애거나 넘겨야 하고, 멤버는 흔적을 지우고 나간다.
+        const myGroups = await dbSdk.getDocs(dbSdk.collection(db, `${base}/groups`));
+        for (const g of myGroups.docs) {
+          const group = await dbSdk.getDoc(dbSdk.doc(db, `groups/${g.id}`));
+          if (group.exists() && group.data().leaderUid === user.uid) throw Object.assign(new Error('leader'), { code: 'qt/group-leader' });
+        }
+        for (const g of myGroups.docs) {
+          try {
+            const days = await dbSdk.getDocs(dbSdk.query(dbSdk.collection(db, `groups/${g.id}/days`), dbSdk.where('uid', '==', user.uid)));
+            for (const d of days.docs) await dbSdk.deleteDoc(d.ref);
+            await dbSdk.deleteDoc(dbSdk.doc(db, `groups/${g.id}/members/${user.uid}`));
+          } catch (ignore) { /* 이미 없어진 그룹 */ }
+        }
         const entries = await dbSdk.getDocs(dbSdk.collection(db, `${base}/entries`));
         const paths = entries.docs.map((d) => d.ref)
+          .concat(myGroups.docs.map((d) => d.ref))
           .concat(['meta/plan', 'meta/prefs', 'meta/consent'].map((p) => dbSdk.doc(db, `${base}/${p}`)));
         for (let i = 0; i < paths.length; i += 400) {
           const batch = dbSdk.writeBatch(db);
@@ -51,6 +65,25 @@
           await batch.commit();
         }
         await authSdk.deleteUser(user);
+      },
+
+      /* 소그룹용 범용 문서 저장소. 규칙(firestore.rules)이 접근을 막는다. */
+      fs: {
+        newId: (path) => dbSdk.doc(dbSdk.collection(db, path)).id,
+        get: async (path) => { const snap = await dbSdk.getDoc(dbSdk.doc(db, path)); return snap.exists() ? snap.data() : null; },
+        set: (path, data) => dbSdk.setDoc(dbSdk.doc(db, path), data),
+        update: (path, data) => dbSdk.updateDoc(dbSdk.doc(db, path), data),
+        del: (path) => dbSdk.deleteDoc(dbSdk.doc(db, path)),
+        async list(path, where) {
+          const q = dbSdk.query(dbSdk.collection(db, path), ...(where || []).map(([f, o, v]) => dbSdk.where(f, o, v)));
+          return (await dbSdk.getDocs(q)).docs.map((d) => ({ id: d.id, data: d.data() }));
+        },
+        watchDocs(path, where, on, onError) {
+          const q = dbSdk.query(dbSdk.collection(db, path), ...(where || []).map(([f, o, v]) => dbSdk.where(f, o, v)));
+          return dbSdk.onSnapshot(q, (snap) => on(snap.docs.map((d) => ({ id: d.id, data: d.data() }))), onError);
+        },
+        watchDoc: (path, on, onError) => dbSdk.onSnapshot(dbSdk.doc(db, path),
+          (snap) => on(snap.exists() ? snap.data() : null), onError)
       },
 
       /* 한 사용자의 저장 공간. 오프라인 보관은 앱의 localStorage가 맡는다. */

@@ -204,6 +204,12 @@
       <button class="btn link" data-action="reset-style" style="display:block;margin:0 auto">모두 처음 모양으로</button>
     </section>
 
+    <!-- 소그룹 -->
+    <section id="view-groups" class="view" hidden>
+      <header class="title-head"><h1>소그룹</h1></header>
+      <div id="groups-root"></div>
+    </section>
+
     <!-- 설정 -->
     <section id="view-settings" class="view" hidden>
       <header class="title-head"><h1>설정</h1></header>
@@ -272,6 +278,7 @@
     <button data-tab="day"><span>✎</span>오늘</button>
     <button data-tab="calendar"><span>▦</span>달력</button>
     <button data-tab="list"><span>☰</span>기록</button>
+    <button data-tab="groups"><span>☺︎</span>소그룹</button>
     <button data-tab="style"><span>◐</span>꾸미기</button>
     <button data-tab="settings"><span>⚙︎</span>설정</button>
   </nav>
@@ -292,6 +299,8 @@
   <script src="sync.js"></script>
   <script src="cloud-sync.js"></script>
   <script src="firebase.js"></script>
+  <script src="groups.js"></script>
+  <script src="groups-ui.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
