@@ -519,3 +519,10 @@ h1 { font-size: 1.25rem; }
 }
 .verse:focus { outline: none; transform: rotate(0); transition: transform .15s; }
 .verse::placeholder { color: inherit; opacity: .45; }
+
+/* 오늘의 기분 */
+.moods { display: flex; justify-content: space-between; gap: 2px; margin-top: 8px; }
+.mood-btn { flex: 1; border: 1.5px solid transparent; border-radius: 12px; background: none; font-size: 1.35rem; line-height: 1; padding: 6px 0; filter: grayscale(.85); opacity: .65; }
+.mood-btn[aria-pressed="true"] { filter: none; opacity: 1; border-color: var(--accent); background: var(--soft); transform: scale(1.12); }
+.cell { position: relative; }
+.cell-mood { position: absolute; right: 2px; bottom: 0; font-style: normal; font-size: .7rem; line-height: 1; }

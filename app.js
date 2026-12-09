@@ -17,6 +17,9 @@
     Number.isInteger(p.chapter) && p.chapter >= 1 && p.chapter <= BOOKS[p.book][1];
 
   /* 저장된 데이터나 백업 파일에서 올바른 항목만 골라낸다. */
+  // 오늘의 기분 도장
+  const MOODS = { '😊': '기쁨', '🙏': '감사', '😌': '평안', '🥹': '감동', '😢': '슬픔', '😔': '지침', '😟': '걱정', '🔥': '열정' };
+
   function sanitize(raw) {
     if (!raw || !Array.isArray(raw.plans) || !raw.entries || typeof raw.entries !== 'object') {
       throw new Error('QT노트 데이터 형식이 아닙니다');
@@ -30,7 +33,8 @@
         book: e.book, chapter: e.chapter,
         verse: String(e.verse || ''), memo: String(e.memo || ''),
         updatedAt: Number(e.updatedAt) || 0,
-        done: e.done === true
+        done: e.done === true,
+        mood: MOODS[e.mood] ? e.mood : ''
       };
     }
     clean.plansAt = Number(raw.plansAt) || 0;
@@ -162,6 +166,7 @@
 
   /* 도장과 완료 버튼 상태 */
   function renderDone() {
+    renderMood();
     const entry = state.entries[selected];
     const done = isDone(selected);
     const slot = $('#page-stamp');
@@ -207,14 +212,17 @@
     const old = state.entries[selected];
     const passage = old || passageFor(state.plans, selected);
     if (!passage) return;
-    const entry = {
+    commitEntry({
       book: passage.book, chapter: passage.chapter,
       verse: $('#verse').value, memo: $('#memo').value,
-      updatedAt: Date.now()
-    };
+      updatedAt: Date.now(), mood: (old && old.mood) || ''
+    }, old);
+  }
+
+  function commitEntry(entry, old) {
     // 완료한 뒤 고쳐 써도 도장은 유지하고, 한 칸을 모두 지우면 해제한다.
     entry.done = Boolean(old && old.done) && isComplete(entry);
-    if (hasText(entry)) {
+    if (hasText(entry) || entry.mood) {
       state.entries[selected] = entry;
       delete state.deleted[selected];
     } else if (old) {
@@ -225,9 +233,36 @@
     const status = $('#save-status');
     status.classList.toggle('error', !ok);
     status.textContent = ok ? '저장됨 ✓' : '저장 실패';
-    if (!hasText(entry) && old) renderDay();
+    if (!hasText(entry) && !entry.mood && old) renderDay();
     else renderDone();
     scheduleSync();
+  }
+
+  function setMood(mood) {
+    const old = state.entries[selected];
+    const passage = old || passageFor(state.plans, selected);
+    if (!passage) return;
+    commitEntry({
+      book: passage.book, chapter: passage.chapter,
+      verse: $('#verse').value, memo: $('#memo').value,
+      updatedAt: Date.now(), mood: old && old.mood === mood ? '' : mood
+    }, old);
+  }
+
+  function renderMood() {
+    const host = $('#mood');
+    const current = (state.entries[selected] && state.entries[selected].mood) || '';
+    host.textContent = '';
+    for (const [emoji, name] of Object.entries(MOODS)) {
+      const b = element('button', 'mood-btn', emoji);
+      b.type = 'button';
+      b.title = name;
+      b.setAttribute('aria-label', `기분: ${name}`);
+      b.setAttribute('aria-pressed', String(current === emoji));
+      b.addEventListener('mousedown', (event) => event.preventDefault());
+      b.addEventListener('click', () => setMood(emoji));
+      host.appendChild(b);
+    }
   }
 
   async function paste() {
@@ -327,6 +362,8 @@
       cell.setAttribute('aria-label', `${prettyDate(key)}${done ? ' QT 완료' : draft ? ' 작성 중' : ''}`);
       cell.innerHTML = `<b>${day}</b><i></i>`;
       if (done) cell.appendChild(stampElement(key, 'mini'));
+      const mood = state.entries[key] && state.entries[key].mood;
+      if (mood) cell.appendChild(element('em', 'cell-mood', mood));
       cell.addEventListener('click', () => { selected = key; show('day'); });
       grid.appendChild(cell);
     }
@@ -373,7 +410,7 @@
       }
       const card = element('button', 'entry');
       const meta = element('span', 'meta');
-      meta.append(element('b', '', label(e)), element('span', '', prettyDate(key)));
+      meta.append(element('b', '', label(e)), element('span', '', `${e.mood ? e.mood + ' ' : ''}${prettyDate(key)}`));
       card.appendChild(meta);
       if (e.verse.trim()) card.appendChild(element('span', 'q', e.verse.trim()));
       if (e.memo.trim()) card.appendChild(element('span', 'm', e.memo.trim()));
