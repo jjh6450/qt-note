@@ -361,3 +361,11 @@ textarea::placeholder { color: var(--muted); opacity: .65; }
 .font-sample b { display: block; font-family: var(--serif); font-size: 1.15rem; margin-bottom: 4px; }
 .font-sample span { font-family: var(--sans); }
 .big-icon { width: 96px; height: 96px; border-radius: 22px; box-shadow: var(--shadow); display: block; margin: 0 auto 12px; }
+
+/* 가입 */
+#auth-mode { margin-bottom: 14px; }
+.signup-only[hidden] { display: none; }
+.check a { color: var(--accent-text); }
+.check { align-items: flex-start; }
+.btn.link.danger { color: #b3261e; }
+#login-info { color: var(--accent-text); }

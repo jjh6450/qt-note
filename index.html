@@ -32,12 +32,27 @@
         <p>하루 한 장, 말씀과 함께 쓰는 다이어리</p>
       </div>
       <div class="card">
+        <div class="segment" id="auth-mode" role="tablist">
+          <button type="button" aria-pressed="true" data-mode="login">로그인</button>
+          <button type="button" aria-pressed="false" data-mode="signup">회원가입</button>
+        </div>
         <form id="login-form" class="form-stack">
           <label>이메일<input type="email" name="email" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" required></label>
           <label>비밀번호<input type="password" name="password" autocomplete="current-password" required></label>
+          <div class="signup-only" hidden>
+            <label>비밀번호 확인<input type="password" name="password2" autocomplete="new-password"></label>
+            <p class="hint">비밀번호는 8자 이상으로 정해 주세요.</p>
+            <label class="check"><input type="checkbox" name="agree-all"> <span><b>전체 동의</b></span></label>
+            <label class="check"><input type="checkbox" name="agree-age"> <span>만 14세 이상이에요 (필수)</span></label>
+            <label class="check"><input type="checkbox" name="agree-terms"> <span><a href="terms.html" target="_blank" rel="noopener">이용약관</a>과 <a href="privacy.html" target="_blank" rel="noopener">개인정보처리방침</a>에 동의해요 (필수)</span></label>
+            <label class="check"><input type="checkbox" name="agree-sensitive"> <span>묵상 기록에는 신앙에 관한 내용이 담길 수 있어, 이를 저장하는 것에 동의해요 (필수)</span></label>
+          </div>
           <p class="hint error" id="login-error" role="alert"></p>
-          <button type="submit" class="btn primary">로그인</button>
+          <p class="hint" id="login-info" role="status"></p>
+          <button type="submit" class="btn primary" id="auth-submit">로그인</button>
+          <button type="button" class="btn link" id="forgot" data-action="forgot">비밀번호를 잊으셨나요?</button>
         </form>
+        <p class="hint center"><a href="terms.html" target="_blank" rel="noopener">이용약관</a> · <a href="privacy.html" target="_blank" rel="noopener">개인정보처리방침</a></p>
         <p class="sync-status center" role="status"></p>
       </div>
     </section>
@@ -201,6 +216,9 @@
           <button class="btn outline" data-action="logout">로그아웃</button>
           <button class="btn link" data-action="logout-erase">로그아웃하고 이 기기의 기록 지우기</button>
           <p class="hint">다른 사람의 컴퓨터에서는 ‘기록 지우기’로 로그아웃하세요.</p>
+          <hr>
+          <p class="hint"><a href="terms.html" target="_blank" rel="noopener">이용약관</a> · <a href="privacy.html" target="_blank" rel="noopener">개인정보처리방침</a></p>
+          <button class="btn link danger" data-action="withdraw">회원 탈퇴</button>
         </div>
         <p class="sync-status" role="status"></p>
       </div>

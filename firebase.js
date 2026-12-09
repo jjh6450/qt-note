@@ -22,6 +22,36 @@
       onUser: (callback) => authSdk.onAuthStateChanged(auth, callback),
       signIn: (email, password) => authSdk.signInWithEmailAndPassword(auth, email, password),
       signOut: () => authSdk.signOut(auth),
+      resetPassword: (email) => authSdk.sendPasswordResetEmail(auth, email),
+
+      /* 가입: 계정을 만들고 동의 기록을 저장한다. 기록 저장이 실패하면 방금 만든 계정을 되돌린다. */
+      async signUp(email, password, consent) {
+        const cred = await authSdk.createUserWithEmailAndPassword(auth, email, password);
+        try {
+          await dbSdk.setDoc(dbSdk.doc(db, `users/${cred.user.uid}/meta/consent`), consent);
+        } catch (err) {
+          try { await authSdk.deleteUser(cred.user); } catch (ignore) { /* 아래에서 원래 오류를 알린다 */ }
+          throw err;
+        }
+        return cred;
+      },
+
+      /* 탈퇴: 비밀번호 재확인 → 서버 기록 삭제 → 계정 삭제 */
+      async deleteAccount(password) {
+        const user = auth.currentUser;
+        if (!user) throw Object.assign(new Error('no user'), { code: 'auth/no-current-user' });
+        await authSdk.reauthenticateWithCredential(user, authSdk.EmailAuthProvider.credential(user.email, password));
+        const base = `users/${user.uid}`;
+        const entries = await dbSdk.getDocs(dbSdk.collection(db, `${base}/entries`));
+        const paths = entries.docs.map((d) => d.ref)
+          .concat(['meta/plan', 'meta/prefs', 'meta/consent'].map((p) => dbSdk.doc(db, `${base}/${p}`)));
+        for (let i = 0; i < paths.length; i += 400) {
+          const batch = dbSdk.writeBatch(db);
+          paths.slice(i, i + 400).forEach((ref) => batch.delete(ref));
+          await batch.commit();
+        }
+        await authSdk.deleteUser(user);
+      },
 
       /* 한 사용자의 저장 공간. 오프라인 보관은 앱의 localStorage가 맡는다. */
       backend(uid) {

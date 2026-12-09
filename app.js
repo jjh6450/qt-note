@@ -4,6 +4,8 @@
   const STORE_KEY = 'qtnote.v1';
   const SYNC_KEY = 'qtnote.sync'; // 연결 키는 기록·백업 파일과 분리해서 보관한다.
   const CLOUD_KEY = 'qtnote.cloud'; // 로그인 계정의 동기화 상태
+  const OWNER_KEY = 'qtnote.owner'; // 이 기기의 기록 주인 (다른 계정에 섞여 올라가지 않게)
+  const TERMS_VERSION = '2026-12-09';
   const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
   const $ = (sel) => document.querySelector(sel);
   const $$ = (sel) => Array.from(document.querySelectorAll(sel));
@@ -743,6 +745,7 @@
       if ($('#view-login').hidden) show('login');
       return;
     }
+    claimDevice(account.uid);
     if (!cloudMeta || cloudMeta.uid !== account.uid) {
       cloudMeta = { uid: account.uid, base: {}, planSynced: false, lastSync: null };
       saveCloudMeta(cloudMeta);
@@ -750,6 +753,26 @@
     startEngine();
     // 이 기기에 이미 기록이 있으면 불러오기를 기다리지 않고 들어간다.
     if (!$('#view-login').hidden && state.plans.length) enterApp();
+  }
+
+  /* 이 기기의 기록이 다른 계정의 것이면 비우고, 새 계정에 섞여 올라가지 않게 한다. */
+  function claimDevice(uid) {
+    const owner = localStorage.getItem(OWNER_KEY) || (cloudMeta && cloudMeta.uid) || null;
+    if (owner && owner !== uid) {
+      state = emptyState();
+      localStorage.removeItem(STORE_KEY);
+      localStorage.removeItem(`${STORE_KEY}.broken`);
+      cloudMeta = null;
+      localStorage.removeItem(CLOUD_KEY);
+      prefs = Theme.cleanPrefs(null);
+      Theme.save(prefs);
+      Theme.apply(prefs);
+      Theme.applyIcon(prefs);
+      $('#verse').value = '';
+      $('#memo').value = '';
+      selected = today;
+    }
+    localStorage.setItem(OWNER_KEY, uid);
   }
 
   async function initCloud() {
@@ -770,27 +793,125 @@
     'auth/invalid-credential': '이메일 또는 비밀번호가 맞지 않아요.',
     'auth/invalid-email': '이메일 형식을 확인해 주세요.',
     'auth/too-many-requests': '시도가 많았어요. 잠시 후 다시 해주세요.',
-    'auth/network-request-failed': '인터넷 연결을 확인해 주세요.'
+    'auth/network-request-failed': '인터넷 연결을 확인해 주세요.',
+    'auth/operation-not-allowed': '지금은 새로 가입을 받지 않아요.',
+    'auth/email-already-in-use': '이미 가입된 이메일이에요. 로그인해 주세요.',
+    'auth/weak-password': '비밀번호는 8자 이상으로 정해 주세요.',
+    'auth/missing-password': '비밀번호를 입력해 주세요.'
   };
+
+  let authMode = 'login';
+
+  function setAuthMode(mode) {
+    authMode = mode;
+    const signup = mode === 'signup';
+    $$('#auth-mode button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
+    $('.signup-only').hidden = !signup;
+    $('#auth-submit').textContent = signup ? '가입하기' : '로그인';
+    $('#forgot').hidden = signup;
+    $('#login-form').elements.password.autocomplete = signup ? 'new-password' : 'current-password';
+    $('#login-error').textContent = '';
+    $('#login-info').textContent = '';
+  }
+
+  async function ensureFirebase() {
+    if (!firebase) await initCloud();
+    if (!firebase) throw new Error('not loaded');
+  }
 
   async function login(event) {
     event.preventDefault();
     const form = event.target;
-    const button = form.querySelector('button');
+    const button = $('#auth-submit');
     const error = $('#login-error');
     error.textContent = '';
+    $('#login-info').textContent = '';
+    const email = form.elements.email.value.trim();
+    const password = form.elements.password.value;
+    const signup = authMode === 'signup';
+    if (signup) {
+      const e = form.elements;
+      if (password.length < 8) { error.textContent = LOGIN_ERRORS['auth/weak-password']; return; }
+      if (password !== e.password2.value) { error.textContent = '비밀번호 확인이 달라요.'; return; }
+      if (!e['agree-age'].checked || !e['agree-terms'].checked || !e['agree-sensitive'].checked) {
+        error.textContent = '필수 항목에 모두 동의해 주세요.';
+        return;
+      }
+    }
     button.disabled = true;
     try {
-      if (!firebase) await initCloud();
-      if (!firebase) throw new Error('not loaded');
-      await firebase.signIn(form.elements.email.value.trim(), form.elements.password.value);
+      await ensureFirebase();
+      if (signup) {
+        await firebase.signUp(email, password, { termsVersion: TERMS_VERSION, age14: true, sensitive: true, at: Date.now() });
+      } else {
+        await firebase.signIn(email, password);
+      }
       form.elements.password.value = '';
+      form.elements.password2.value = '';
       if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
-      toast('로그인했어요.');
+      toast(signup ? '가입했어요. 환영해요!' : '로그인했어요.');
     } catch (err) {
-      error.textContent = LOGIN_ERRORS[err.code] || '로그인하지 못했어요. 잠시 후 다시 해주세요.';
+      error.textContent = LOGIN_ERRORS[err.code] ||
+        (signup ? '가입하지 못했어요. 잠시 후 다시 해주세요.' : '로그인하지 못했어요. 잠시 후 다시 해주세요.');
     }
     button.disabled = false;
+  }
+
+  async function forgot() {
+    const form = $('#login-form');
+    const email = form.elements.email.value.trim();
+    const error = $('#login-error');
+    const info = $('#login-info');
+    error.textContent = '';
+    info.textContent = '';
+    if (!email) { error.textContent = '위 칸에 이메일을 먼저 입력해 주세요.'; return; }
+    try {
+      await ensureFirebase();
+      await firebase.resetPassword(email);
+    } catch (err) {
+      // 가입 여부를 알려 주지 않도록 형식·연결 문제만 알린다.
+      if (err.code === 'auth/invalid-email' || err.code === 'auth/network-request-failed' || err.code === 'auth/too-many-requests') {
+        error.textContent = LOGIN_ERRORS[err.code];
+        return;
+      }
+    }
+    info.textContent = '가입된 이메일이라면 비밀번호 재설정 메일을 보냈어요. 스팸함도 확인해 주세요.';
+  }
+
+  async function withdraw() {
+    if (!account || !firebase) return;
+    if (!confirm('정말 탈퇴할까요?\n계정과 서버에 저장된 모든 기록이 지워지고 되돌릴 수 없어요.\n(기록이 필요하면 먼저 설정에서 백업 파일을 저장해 주세요.)')) return;
+    const password = prompt('확인을 위해 비밀번호를 입력해 주세요.');
+    if (!password) return;
+    if (engine) { engine.stop(); engine = null; }
+    try {
+      await firebase.deleteAccount(password);
+    } catch (err) {
+      startEngine();
+      alert(err.code === 'auth/invalid-credential' || err.code === 'auth/wrong-password'
+        ? '비밀번호가 맞지 않아요.'
+        : '탈퇴하지 못했어요. 인터넷 연결을 확인하고 다시 해주세요.');
+      return;
+    }
+    clearTimeout(syncTimer);
+    cloudMeta = null;
+    sync = null;
+    [CLOUD_KEY, SYNC_KEY, OWNER_KEY, STORE_KEY, `${STORE_KEY}.broken`].forEach((k) => localStorage.removeItem(k));
+    state = emptyState();
+    $('#verse').value = '';
+    $('#memo').value = '';
+    $('#list').textContent = '';
+    selected = today;
+    account = null;
+    prefs = Theme.cleanPrefs(null);
+    Theme.save(prefs);
+    Theme.apply(prefs);
+    Theme.applyIcon(prefs);
+    setCloudMessage('');
+    setSyncMessage('');
+    show('login');
+    renderSync();
+    toast('탈퇴했어요. 그동안 함께해 주셔서 고마워요.');
   }
 
   async function logout(erase) {
@@ -815,6 +936,7 @@
       state = emptyState();
       localStorage.removeItem(STORE_KEY);
       localStorage.removeItem(`${STORE_KEY}.broken`);
+      localStorage.removeItem(OWNER_KEY);
       $('#verse').value = '';
       $('#memo').value = '';
       $('#list').textContent = '';
@@ -854,6 +976,8 @@
     },
     'sync-now': () => syncNow(),
     disconnect,
+    forgot,
+    withdraw,
     logout: () => logout(false),
     'logout-erase': () => logout(true),
     export: exportBackup,
@@ -879,6 +1003,10 @@
   $('#complete').addEventListener('mousedown', (event) => event.preventDefault());
   $('#search').addEventListener('input', renderList);
   $('#login-form').addEventListener('submit', login);
+  $$('#auth-mode button').forEach((b) => b.addEventListener('click', () => setAuthMode(b.dataset.mode)));
+  $('#login-form').elements['agree-all'].addEventListener('change', (event) => {
+    ['agree-age', 'agree-terms', 'agree-sensitive'].forEach((n) => { $('#login-form').elements[n].checked = event.target.checked; });
+  });
   ['#verse', '#memo'].forEach((id) => {
     $(id).addEventListener('compositionstart', () => { composing = true; });
     $(id).addEventListener('compositionend', () => { composing = false; });
