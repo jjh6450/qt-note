@@ -5,7 +5,7 @@
   const SYNC_KEY = 'qtnote.sync'; // 연결 키는 기록·백업 파일과 분리해서 보관한다.
   const CLOUD_KEY = 'qtnote.cloud'; // 로그인 계정의 동기화 상태
   const OWNER_KEY = 'qtnote.owner'; // 이 기기의 기록 주인 (다른 계정에 섞여 올라가지 않게)
-  const TERMS_VERSION = '2026-12-09';
+  const TERMS_VERSION = '2026-12-10';
   const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
   const $ = (sel) => document.querySelector(sel);
   const $$ = (sel) => Array.from(document.querySelectorAll(sel));
