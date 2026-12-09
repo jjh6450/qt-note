@@ -77,9 +77,12 @@
   }
 
   /* ---------- 화면 ---------- */
-  function render() {
+  function render(force) {
     const host = document.querySelector('#groups-root');
     if (!host) return;
+    // 입력 중이거나 입력 화면에서는 서버 소식으로 화면을 다시 그리지 않는다. (글자가 지워진다)
+    const typing = host.contains(document.activeElement) && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
+    if (!force && (typing || ui.screen === 'create' || ui.screen === 'join') && host.firstChild) return;
     if (!svc) { host.replaceChildren(h('p', { class: 'hint center' }, '로그인하면 소그룹을 쓸 수 있어요.')); return; }
     let body;
     if (ui.screen === 'create') body = renderCreate();
@@ -91,12 +94,16 @@
 
   function go(screen, gid) {
     ui = { screen, gid: gid || null, date: null, error: '' };
-    render();
+    render(true);
     window.scrollTo(0, 0);
   }
 
-  function errorLine() { return h('p', { class: 'hint error', role: 'alert' }, ui.error || ''); }
-  function fail(err) { ui.error = errText(err); render(); }
+  function errorLine() { return h('p', { class: 'hint error', role: 'alert', 'data-err': true }, ui.error || ''); }
+  function setError(message) {
+    ui.error = message;
+    document.querySelectorAll('#groups-root [data-err]').forEach((el) => { el.textContent = message; });
+  }
+  function fail(err) { setError(errText(err)); }
 
   function renderList() {
     const today = ctx.today();
@@ -144,7 +151,7 @@
       h('label', null, '내 이름(별명)', nick),
       h('label', null, '시작 날짜', start),
       h('label', null, '시작 본문', h('span', { class: 'pick' }, book, chapter)),
-      h('label', { class: 'check' }, scope, h('span', null, 'QT 내용(요절·묵상)을 팀원들에게 공개할 수 있게 하기')),
+      h('label', { class: 'check' }, scope, h('span', null, '[선택] QT 내용(요절·묵상)을 팀원들에게 공개할 수 있게 하기')),
       h('p', { class: 'hint' }, '체크하지 않으면 ‘했는지’만 보여요. 체크해도 각 멤버가 자기 내용을 직접 켠 경우에만 공개돼요. 나중에 바꿀 수 있어요.'),
       errorLine(),
       h('button', { type: 'submit', class: 'btn primary' }, '만들기'));
@@ -161,8 +168,8 @@
     const nick = h('input', { name: 'nick', maxlength: 12, required: true, placeholder: '그룹에서 보일 이름' });
     const form = h('form', { class: 'form-stack', on: { submit: async (e) => {
       e.preventDefault();
-      ui.error = '';
-      if (!G.isValidPhone(phone.value)) { ui.error = '휴대폰 번호 형식을 확인해 주세요.'; render(); return; }
+      setError('');
+      if (!G.isValidPhone(phone.value)) { setError('휴대폰 번호 형식을 확인해 주세요.'); return; }
       const btn = form.querySelector('button[type=submit]');
       btn.disabled = true;
       try {
@@ -198,7 +205,7 @@
         h('p', { class: 'hint center' }, `${ctx.prettyDate(date)} · ${p.done}/${p.total}명 완료 (${p.percent}%)`)),
       h('div', { class: 'week' }, lastDates(7).map((d) => {
         const q = G.progress(g.members, g.days, d);
-        const b = h('button', { class: `week-day${d === date ? ' sel' : ''}`, 'aria-label': `${ctx.prettyDate(d)} ${q.percent}%`, on: { click: () => { ui.date = d; render(); } } },
+        const b = h('button', { class: `week-day${d === date ? ' sel' : ''}`, 'aria-label': `${ctx.prettyDate(d)} ${q.percent}%`, on: { click: () => { ui.date = d; render(true); } } },
           gstamp(q.percent, 'tiny'), h('small', null, d.slice(8)));
         return b;
       })),
@@ -278,11 +285,11 @@
     const link = `${location.origin}${location.pathname}?join=${g.gid}`;
     const inviteForm = h('form', { class: 'form-stack', on: { submit: async (e) => {
       e.preventDefault();
-      if (!G.isValidPhone(phone.value)) { ui.error = '휴대폰 번호 형식을 확인해 주세요.'; render(); return; }
+      if (!G.isValidPhone(phone.value)) { setError('휴대폰 번호 형식을 확인해 주세요.'); return; }
       try {
         await svc.invite(g.gid, phone.value);
         phone.value = '';
-        ui.error = '';
+        setError('');
         ctx.toast('초대를 등록했어요. 아래 링크를 보내 주세요.');
       } catch (err) { fail(err); }
     } } }, phone, h('button', { type: 'submit', class: 'btn outline' }, '초대 등록'));
@@ -298,7 +305,7 @@
     } } }, '초대 링크 보내기');
 
     return h('div', { class: 'card' }, h('h2', null, '그룹장 설정'),
-      h('label', { class: 'check' }, scope, h('span', null, 'QT 내용을 팀원들에게 공개할 수 있게 하기')),
+      h('label', { class: 'check' }, scope, h('span', null, '[선택] QT 내용을 팀원들에게 공개할 수 있게 하기')),
       h('p', { class: 'hint' }, '끄면 ‘했는지’만 보여요. 켜도 멤버가 직접 켜야만 내용이 보여요.'),
       planForm, h('hr'), h('h3', null, '멤버 초대'),
       h('p', { class: 'hint' }, '초대할 사람의 전화번호를 등록하고 링크를 보내세요. 그 사람이 링크로 가입한 뒤 같은 번호를 입력하면 들어와요. (문자는 보내지 않아요.)'),
@@ -325,14 +332,16 @@
         ctx.toast('소그룹 초대가 있어요. ‘소그룹’ 탭에서 확인해 주세요.');
       }
     }
-    render();
+    render(true);
   }
 
   function init(context) {
     ctx = context;
     readInviteLink();
-    render();
+    render(true);
+    const host = document.querySelector('#groups-root');
+    if (host) host.addEventListener('focusout', () => setTimeout(() => render(false), 150));
   }
 
-  root.QTGroupsUI = { init, setUser, render, notify: schedulePush, openPending: () => { if (pending()) go('join'); } };
+  root.QTGroupsUI = { init, setUser, render: () => render(true), notify: schedulePush, openPending: () => { if (pending()) go('join'); } };
 })(window);
