@@ -126,15 +126,14 @@
     const name = h('input', { name: 'name', maxlength: 30, required: true, placeholder: '예: 청년부 새벽 큐티' });
     const nick = h('input', { name: 'nick', maxlength: 12, required: true, placeholder: '그룹에서 보일 이름' });
     const start = h('input', { type: 'date', name: 'start', value: ctx.today(), required: true });
-    const scope = h('select', { name: 'scope' },
-      h('option', { value: 'status' }, G.SCOPES.status), h('option', { value: 'content' }, G.SCOPES.content));
+    const scope = h('input', { type: 'checkbox', name: 'scope' });
     const form = h('form', { class: 'form-stack', on: { submit: async (e) => {
       e.preventDefault();
       const btn = form.querySelector('button[type=submit]');
       btn.disabled = true;
       try {
         const gid = await svc.createGroup({
-          name: name.value.trim(), nickname: nick.value.trim(), scope: scope.value,
+          name: name.value.trim(), nickname: nick.value.trim(), scope: scope.checked ? 'content' : 'status',
           plan: { start: start.value, book: Number(book.value), chapter: Number(chapter.value) }
         });
         ctx.toast('소그룹을 만들었어요.');
@@ -145,8 +144,8 @@
       h('label', null, '내 이름(별명)', nick),
       h('label', null, '시작 날짜', start),
       h('label', null, '시작 본문', h('span', { class: 'pick' }, book, chapter)),
-      h('label', null, '공유 범위', scope),
-      h('p', { class: 'hint' }, '‘했는지만 보기’는 완료 여부만 보여요. ‘내용도 나눌 수 있음’이어도 요절과 묵상은 각 멤버가 직접 켠 경우에만 보여요.'),
+      h('label', { class: 'check' }, scope, h('span', null, 'QT 내용(요절·묵상)을 팀원들에게 공개할 수 있게 하기')),
+      h('p', { class: 'hint' }, '체크하지 않으면 ‘했는지’만 보여요. 체크해도 각 멤버가 자기 내용을 직접 켠 경우에만 공개돼요. 나중에 바꿀 수 있어요.'),
       errorLine(),
       h('button', { type: 'submit', class: 'btn primary' }, '만들기'));
     return h('div', { class: 'card' }, h('button', { class: 'btn link', on: { click: () => go('list') } }, '← 목록'), h('h2', null, '새 소그룹'), form);
@@ -260,10 +259,9 @@
 
   function renderLeader(g) {
     svc.watchInvites(g);
-    const scope = h('select', { name: 'scope', on: { change: async (e) => {
-      try { await svc.updateGroup(g.gid, { scope: e.target.value }); } catch (err) { fail(err); }
-    } } }, h('option', { value: 'status' }, G.SCOPES.status), h('option', { value: 'content' }, G.SCOPES.content));
-    scope.value = g.group.scope;
+    const scope = h('input', { type: 'checkbox', name: 'scope', checked: g.group.scope === 'content', on: { change: async (e) => {
+      try { await svc.updateGroup(g.gid, { scope: e.target.checked ? 'content' : 'status' }); } catch (err) { fail(err); }
+    } } });
 
     const [book, chapter] = bookChapter('g', g.group.plan);
     const start = h('input', { type: 'date', value: g.group.plan ? g.group.plan.start : ctx.today() });
@@ -300,8 +298,8 @@
     } } }, '초대 링크 보내기');
 
     return h('div', { class: 'card' }, h('h2', null, '그룹장 설정'),
-      h('label', null, '공유 범위', scope),
-      h('p', { class: 'hint' }, '‘했는지만 보기’로 하면 모든 멤버의 요절·묵상이 가려져요. ‘내용도 나눌 수 있음’이어도 멤버가 직접 켜야만 보여요.'),
+      h('label', { class: 'check' }, scope, h('span', null, 'QT 내용을 팀원들에게 공개할 수 있게 하기')),
+      h('p', { class: 'hint' }, '끄면 ‘했는지’만 보여요. 켜도 멤버가 직접 켜야만 내용이 보여요.'),
       planForm, h('hr'), h('h3', null, '멤버 초대'),
       h('p', { class: 'hint' }, '초대할 사람의 전화번호를 등록하고 링크를 보내세요. 그 사람이 링크로 가입한 뒤 같은 번호를 입력하면 들어와요. (문자는 보내지 않아요.)'),
       inviteForm, invites.length ? h('ul', { class: 'invites' }, invites) : null, copy);
