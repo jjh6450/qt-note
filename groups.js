@@ -1,6 +1,6 @@
 /* 소그룹: 초대(전화번호 대조), 공유 범위, 그룹 도장 계산, 실시간 동기화 */
 (function (root) {
-  const WINDOW_DAYS = 14; // 그룹 도장을 보여주는 최근 날짜 수
+  const WINDOW_DAYS = 28; // 그룹 도장을 보여주는 최근 날짜 수
 
   /* 전화번호는 숫자만 남기고 국가번호(+82)를 0으로 바꿔 비교한다. */
   function normalizePhone(raw) {
@@ -28,6 +28,17 @@
     const done = uids.filter((u) => days[dayId(date, u)] && days[dayId(date, u)].done).length;
     return { done, total: uids.length, percent: uids.length ? Math.round((done / uids.length) * 100) : 0 };
   }
+
+  /* 그날까지 전원이 연속으로 완료한 날 수. 개인 도장처럼 7일째마다 금색 도장. */
+  function fullRun(members, days, date, isKnown) {
+    let run = 0;
+    for (let d = date; ; d = root.QT.addDays(d, -1)) {
+      if (isKnown && !isKnown(d)) return { run, unknown: true };
+      if (progress(members, days, d).percent < 100) return { run, unknown: false };
+      run++;
+    }
+  }
+  const isGoldDay = (r) => !r.unknown && r.run > 0 && r.run % 7 === 0;
 
   /* 그룹이 허용하고 본인이 고른 경우에만 내용을 보여준다. */
   const canShowContent = (group, member) => Boolean(group && member && group.scope === 'content' && member.share === 'content');
@@ -212,6 +223,6 @@
     };
   }
 
-  root.QTGroups = { WINDOW_DAYS, SCOPES, normalizePhone, isValidPhone, maskPhone, inviteKey, dayId, progress, canShowContent, create };
+  root.QTGroups = { WINDOW_DAYS, SCOPES, normalizePhone, isValidPhone, maskPhone, inviteKey, dayId, progress, fullRun, isGoldDay, canShowContent, create };
   if (typeof module !== 'undefined') module.exports = root.QTGroups;
 })(typeof window !== 'undefined' ? window : globalThis);

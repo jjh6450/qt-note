@@ -292,7 +292,7 @@
       cell.classList.toggle('today', key === today);
       cell.setAttribute('aria-label', `${prettyDate(key)} 소그룹 ${percent}% 완료`);
       cell.innerHTML = `<b>${day}</b><i></i>`;
-      if (percent > 0) cell.appendChild(window.QTGroupsUI.stamp(percent, 'mini'));
+      if (percent > 0) cell.appendChild(window.QTGroupsUI.stamp(percent, 'mini', Boolean(info.gold[key])));
       cell.addEventListener('click', () => window.QTGroupsUI.openGroup(mode, key));
       grid.appendChild(cell);
     }

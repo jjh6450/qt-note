@@ -41,11 +41,18 @@
     }
   }
 
-  function gstamp(percent, cls) {
+  /* 개인 도장과 같다: 다 채우면 보통 도장, 연속 7일째마다 금색 도장 */
+  function gstamp(percent, cls, gold) {
     const full = percent >= 100;
-    const el = h('span', { class: `stamp ${cls || ''} ${full ? 'gold' : 'partial'}`.trim() }, full ? '★\n아멘' : '아멘');
+    const el = h('span', { class: `stamp ${cls || ''} ${gold ? 'gold' : full ? '' : 'partial'}`.trim() }, gold ? '★\n아멘' : '아멘');
     el.style.setProperty('--p', String(percent));
     return el;
+  }
+
+  /* 화면에 올라와 있는 기간 안에서 연속 완료를 센다. */
+  function goldOn(g, date) {
+    const first = root.QT.addDays(ctx.today(), -(G.WINDOW_DAYS - 1));
+    return G.isGoldDay(G.fullRun(g.members, g.days, date, (d) => d >= first));
   }
 
   function lastDates(n) {
@@ -110,7 +117,7 @@
     const cards = svc.all().filter((g) => g.group).map((g) => {
       const p = G.progress(g.members, g.days, today);
       return h('button', { class: 'group-row', on: { click: () => go('detail', g.gid) } },
-        gstamp(p.percent, 'mini-g'),
+        gstamp(p.percent, 'mini-g', goldOn(g, today)),
         h('span', { class: 'group-row-text' },
           h('b', null, g.group.name),
           h('small', null, `${p.total}명 · 오늘 ${p.done}/${p.total}명 완료`)));
@@ -201,12 +208,12 @@
     kids.push(h('div', { class: 'card' },
       h('button', { class: 'btn link', on: { click: () => go('list') } }, '← 목록'),
       h('h2', null, g.group.name),
-      h('div', { class: 'group-stamp' }, gstamp(p.percent, 'big'),
+      h('div', { class: 'group-stamp' }, gstamp(p.percent, 'big', goldOn(g, date)),
         h('p', { class: 'hint center' }, `${ctx.prettyDate(date)} · ${p.done}/${p.total}명 완료 (${p.percent}%)`)),
       h('div', { class: 'week' }, lastDates(7).map((d) => {
         const q = G.progress(g.members, g.days, d);
         const b = h('button', { class: `week-day${d === date ? ' sel' : ''}`, 'aria-label': `${ctx.prettyDate(d)} ${q.percent}%`, on: { click: () => { ui.date = d; render(true); } } },
-          gstamp(q.percent, 'tiny'), h('small', null, d.slice(8)));
+          gstamp(q.percent, 'tiny', goldOn(g, d)), h('small', null, d.slice(8)));
         return b;
       })),
       passage ? h('p', { class: 'center' }, `이 날의 본문: `, h('b', null, ctx.label(passage))) : h('p', { class: 'hint center' }, '아직 시작 전이에요.'),
@@ -342,17 +349,22 @@
   async function monthProgress(gid, month) {
     const g = svc && svc.get(gid);
     if (!g || !g.group) return null;
-    const days = await svc.monthDays(gid, month);
+    const prev = root.QT.dateKey(new Date(Number(month.slice(0, 4)), Number(month.slice(5)) - 2, 1)).slice(0, 7);
+    const [cur, before] = await Promise.all([svc.monthDays(gid, month), svc.monthDays(gid, prev)]);
+    const days = Object.assign({}, before, cur);
+    const firstKnown = `${prev}-01`;
     const last = new Date(Number(month.slice(0, 4)), Number(month.slice(5)), 0).getDate();
     const percent = {};
     const mine = {};
+    const gold = {};
     for (let d = 1; d <= last; d++) {
       const key = `${month}-${String(d).padStart(2, '0')}`;
       const p = G.progress(g.members, days, key);
       if (p.done) percent[key] = p.percent;
+      if (p.percent >= 100 && G.isGoldDay(G.fullRun(g.members, days, key, (x) => x >= firstKnown))) gold[key] = true;
       if (days[G.dayId(key, account.uid)] && days[G.dayId(key, account.uid)].done) mine[key] = true;
     }
-    return { percent, mine, total: Object.keys(g.members).length };
+    return { percent, mine, gold, total: Object.keys(g.members).length };
   }
   function openGroup(gid, date) {
     ui = { screen: 'detail', gid, date, error: '' };
