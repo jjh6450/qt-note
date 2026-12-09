@@ -162,6 +162,16 @@
       try { await fs.del(`invites/${gid}_${key}`); } catch (err) { /* 남아도 한 번 쓰면 의미 없다 */ }
     }
 
+    /* 달력용: 한 달치 그룹 기록 (최근 기록은 실시간 값을 우선) */
+    async function monthDays(gid, month) {
+      const [y, m] = month.split('-').map(Number);
+      const last = String(new Date(y, m, 0).getDate()).padStart(2, '0');
+      const docs = await fs.list(`groups/${gid}/days`, [['date', '>=', `${month}-01`], ['date', '<=', `${month}-${last}`]]);
+      const out = Object.fromEntries(docs.map((d) => [d.id, d.data]));
+      if (groups[gid]) Object.assign(out, groups[gid].days);
+      return out;
+    }
+
     const updateGroup = (gid, patch) => fs.update(`groups/${gid}`, patch);
     const updateMe = (gid, patch) => fs.update(`groups/${gid}/members/${uid}`, patch);
 
@@ -197,7 +207,7 @@
 
     return {
       start, stop, push, createGroup, invite, cancelInvite, join, updateGroup, updateMe,
-      leave, removeMember, deleteGroup, watchInvites, isLeader,
+      leave, removeMember, deleteGroup, watchInvites, isLeader, monthDays,
       get: (gid) => groups[gid], all: () => Object.values(groups)
     };
   }

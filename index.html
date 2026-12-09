@@ -85,7 +85,10 @@
         </div>
         <button class="nav-arrow" data-action="next" aria-label="다음 날">›</button>
       </header>
-      <button id="go-today" class="chip" data-action="today" hidden>오늘로 돌아가기</button>
+      <div class="day-tools">
+        <button id="go-today" class="chip" data-action="today" hidden>오늘로 돌아가기</button>
+        <button class="chip" data-action="open-style">🎨 꾸미기</button>
+      </div>
 
       <article class="page">
         <div class="ribbon" aria-hidden="true"></div>
@@ -139,6 +142,7 @@
         <div><h1 id="cal-title"></h1></div>
         <button class="nav-arrow" data-action="next-month" aria-label="다음 달">›</button>
       </header>
+      <div class="segment" id="cal-mode" role="group" aria-label="도장 종류" hidden></div>
       <div class="stats">
         <div><strong id="stat-streak">0</strong><span>연속 묵상</span></div>
         <div><strong id="stat-month">0</strong><span>이 달의 성공</span></div>
@@ -165,6 +169,7 @@
     <!-- 꾸미기 -->
     <section id="view-style" class="view" hidden>
       <header class="title-head"><h1>꾸미기</h1></header>
+      <button class="btn link" data-action="close-style-page" style="margin-top:-12px">← 오늘로 돌아가기</button>
       <p class="hint" style="margin-top:-8px">고른 모양은 내 계정에 저장돼서 어느 기기에서나 같게 보여요.</p>
 
       <div class="card">
@@ -279,9 +284,25 @@
     <button data-tab="calendar"><span>▦</span>달력</button>
     <button data-tab="list"><span>☰</span>기록</button>
     <button data-tab="groups"><span>☺︎</span>소그룹</button>
-    <button data-tab="style"><span>◐</span>꾸미기</button>
     <button data-tab="settings"><span>⚙︎</span>설정</button>
   </nav>
+
+  <div id="quick-style" hidden>
+    <div class="sheet-backdrop" data-action="close-style"></div>
+    <div class="sheet" role="dialog" aria-label="꾸미기">
+      <div class="sheet-head"><b>꾸미기</b><button class="btn link" data-action="close-style">닫기</button></div>
+      <p class="hint">바꾸면 바로 적용되고, 내 계정에 저장돼요.</p>
+      <div class="swatches" id="q-themes"></div>
+      <div class="row"><span>강조색</span><input type="color" id="q-accent" aria-label="강조색"></div>
+      <div class="row"><span>배경색</span><input type="color" id="q-bg" aria-label="배경색"></div>
+      <div class="segment" id="q-size" role="group" aria-label="글씨 크기"></div>
+      <div class="form-stack" style="margin-top:12px">
+        <label>제목·말씀 글꼴<select id="q-serif"></select></label>
+        <label>본문·메모 글꼴<select id="q-sans"></select></label>
+      </div>
+      <button class="btn outline" data-action="more-style">아이콘 등 더 꾸미기</button>
+    </div>
+  </div>
 
   <div id="celebrate" role="dialog" aria-modal="true" aria-labelledby="celebrate-title" hidden>
     <div class="card">

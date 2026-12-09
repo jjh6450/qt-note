@@ -239,15 +239,15 @@
 
     // 내 공유 설정
     const contentOk = g.group.scope === 'content';
-    const share = h('select', { 'aria-label': '내 기록 공유', disabled: !contentOk, on: { change: async (e) => {
-      try { await svc.updateMe(g.gid, { share: e.target.value }); schedulePush(); } catch (err) { fail(err); }
-    } } },
-      h('option', { value: 'status' }, '했는지만 보여주기'), h('option', { value: 'content' }, '요절과 묵상도 보여주기'));
-    share.value = contentOk ? (me.share || 'status') : 'status';
-    kids.push(h('div', { class: 'card' }, h('h2', null, '내 공유 설정'), share,
+    const share = h('input', { type: 'checkbox', 'aria-label': '내 묵상을 소그룹에 공유하기', disabled: !contentOk,
+      checked: contentOk && me.share === 'content', on: { change: async (e) => {
+        try { await svc.updateMe(g.gid, { share: e.target.checked ? 'content' : 'status' }); schedulePush(); } catch (err) { fail(err); }
+      } } });
+    kids.push(h('div', { class: 'card' }, h('h2', null, '내 공유 설정'),
+      h('label', { class: 'check' }, share, h('span', null, '[선택] 내 묵상(요절·묵상)을 소그룹에 공유하기')),
       h('p', { class: 'hint' }, contentOk
-        ? '내가 직접 고른 경우에만 내 요절과 묵상이 그룹에 보여요. 언제든 바꿀 수 있고, 되돌리면 올라간 내용이 지워져요.'
-        : '이 그룹은 완료 여부만 보여주도록 정해져 있어요.')));
+        ? '했는지는 항상 보여요. 체크한 경우에만 내 요절과 묵상이 그룹에 보여요. 언제든 끌 수 있고, 끄면 올라간 내용이 지워져요.'
+        : '이 그룹은 묵상 내용 공유를 받지 않아요. 했는지만 보여요.')));
 
     if (leader) kids.push(renderLeader(g));
 
@@ -325,7 +325,7 @@
     if (next && ctx.getFirebase() && ctx.getFirebase().fs) {
       svc = G.create({
         fs: ctx.getFirebase().fs, uid: next.uid, today: ctx.today,
-        onChange: () => { render(); schedulePush(); }
+        onChange: () => { render(); schedulePush(); if (ctx.onGroupsChange) ctx.onGroupsChange(); }
       });
       svc.start();
       if (pending()) {
@@ -333,6 +333,30 @@
       }
     }
     render(true);
+  }
+
+  /* 달력에서 쓰는 도우미 */
+  function listGroups() {
+    return svc ? svc.all().filter((g) => g.group).map((g) => ({ gid: g.gid, name: g.group.name })) : [];
+  }
+  async function monthProgress(gid, month) {
+    const g = svc && svc.get(gid);
+    if (!g || !g.group) return null;
+    const days = await svc.monthDays(gid, month);
+    const last = new Date(Number(month.slice(0, 4)), Number(month.slice(5)), 0).getDate();
+    const percent = {};
+    const mine = {};
+    for (let d = 1; d <= last; d++) {
+      const key = `${month}-${String(d).padStart(2, '0')}`;
+      const p = G.progress(g.members, days, key);
+      if (p.done) percent[key] = p.percent;
+      if (days[G.dayId(key, account.uid)] && days[G.dayId(key, account.uid)].done) mine[key] = true;
+    }
+    return { percent, mine, total: Object.keys(g.members).length };
+  }
+  function openGroup(gid, date) {
+    ui = { screen: 'detail', gid, date, error: '' };
+    ctx.show('groups');
   }
 
   function init(context) {
@@ -343,5 +367,5 @@
     if (host) host.addEventListener('focusout', () => setTimeout(() => render(false), 150));
   }
 
-  root.QTGroupsUI = { init, setUser, render: () => render(true), notify: schedulePush, openPending: () => { if (pending()) go('join'); } };
+  root.QTGroupsUI = { init, setUser, list: listGroups, monthProgress, openGroup, stamp: gstamp, render: () => render(true), notify: schedulePush, openPending: () => { if (pending()) go('join'); } };
 })(window);

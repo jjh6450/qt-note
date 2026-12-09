@@ -398,3 +398,11 @@ textarea::placeholder { color: var(--muted); opacity: .65; }
 .invites { padding-left: 18px; }
 .pick { display: flex; gap: 8px; }
 .pick select { flex: 1; }
+
+/* 오늘 화면의 꾸미기 */
+.day-tools { display: flex; justify-content: center; gap: 8px; margin-bottom: 8px; }
+#quick-style { position: fixed; inset: 0; z-index: 40; display: flex; align-items: flex-end; }
+#quick-style[hidden] { display: none; }
+.sheet-backdrop { position: absolute; inset: 0; background: rgba(0, 0, 0, .18); }
+.sheet { position: relative; width: 100%; max-height: 62vh; overflow-y: auto; background: var(--card, var(--paper)); border-radius: 20px 20px 0 0; padding: 14px 18px calc(22px + env(safe-area-inset-bottom)); box-shadow: 0 -8px 30px rgba(0, 0, 0, .18); }
+.sheet-head { display: flex; justify-content: space-between; align-items: center; }

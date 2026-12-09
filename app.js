@@ -116,6 +116,7 @@
     if (view === 'calendar') renderCalendar();
     if (view === 'list') renderList();
     if (view === 'settings') renderSettings();
+    $('#quick-style').hidden = true;
     if (view === 'style') renderStyle();
     if (view === 'groups') window.QTGroupsUI.render();
     window.scrollTo(0, 0);
@@ -251,9 +252,63 @@
     return runLength(isDone(today) ? today : addDays(today, -1));
   }
 
+  let calMode = 'me'; // 'me' 또는 소그룹 id
+
+  function renderCalMode() {
+    const host = $('#cal-mode');
+    const groups = window.QTGroupsUI.list();
+    if (calMode !== 'me' && !groups.some((g) => g.gid === calMode)) calMode = 'me';
+    host.hidden = groups.length === 0;
+    host.textContent = '';
+    for (const [id, name] of [['me', '내 묵상']].concat(groups.map((g) => [g.gid, g.name]))) {
+      const b = element('button', '', name);
+      b.type = 'button';
+      b.setAttribute('aria-pressed', String(calMode === id));
+      b.addEventListener('click', () => { calMode = id; renderCalendar(); });
+      host.appendChild(b);
+    }
+  }
+
+  async function renderGroupCalendar() {
+    const month = calMonth;
+    const mode = calMode;
+    const [y, m] = month.split('-').map(Number);
+    const info = await window.QTGroupsUI.monthProgress(mode, month);
+    if (!info || calMode !== mode || calMonth !== month || $('#view-calendar').hidden) return;
+    const grid = $('#cal-grid');
+    grid.textContent = '';
+    const lead = new Date(y, m - 1, 1).getDay();
+    for (let i = 0; i < lead; i++) grid.appendChild(document.createElement('span'));
+    const days = new Date(y, m, 0).getDate();
+    let full = 0;
+    let mine = 0;
+    for (let day = 1; day <= days; day++) {
+      const key = `${month}-${String(day).padStart(2, '0')}`;
+      const percent = info.percent[key] || 0;
+      if (percent >= 100) full++;
+      if (info.mine[key]) mine++;
+      const cell = element('button', 'cell');
+      cell.classList.toggle('done', percent >= 100);
+      cell.classList.toggle('today', key === today);
+      cell.setAttribute('aria-label', `${prettyDate(key)} 소그룹 ${percent}% 완료`);
+      cell.innerHTML = `<b>${day}</b><i></i>`;
+      if (percent > 0) cell.appendChild(window.QTGroupsUI.stamp(percent, 'mini'));
+      cell.addEventListener('click', () => window.QTGroupsUI.openGroup(mode, key));
+      grid.appendChild(cell);
+    }
+    $('#progress-text').textContent = `${m}월 전원 완료 ${full}일 · 내가 한 날 ${mine}일 (그룹 ${info.total}명)`;
+    $('#progress-bar').style.width = `${(full / days) * 100}%`;
+  }
+
   function renderCalendar() {
     const [y, m] = calMonth.split('-').map(Number);
     $('#cal-title').textContent = `${y}년 ${m}월`;
+    renderCalMode();
+    $('.stats').hidden = calMode !== 'me';
+    if (calMode !== 'me') {
+      renderGroupCalendar().catch(() => { $('#progress-text').textContent = '그룹 도장을 불러오지 못했어요.'; });
+      return;
+    }
     const grid = $('#cal-grid');
     grid.textContent = '';
     const lead = new Date(y, m - 1, 1).getDay();
@@ -590,6 +645,7 @@
     Theme.apply(prefs);
     Theme.applyIcon(prefs);
     if (!$('#view-style').hidden) renderStyle();
+    if (!$('#quick-style').hidden) renderQuick();
     if (!fromServer) scheduleSync();
   }
 
@@ -602,9 +658,8 @@
     return b;
   }
 
-  function renderStyle() {
-    const themes = $('#theme-list');
-    themes.textContent = '';
+  function fillThemes(host) {
+    host.textContent = '';
     const chips = (colors) => {
       const row = element('div', 'chips');
       for (const color of colors) { const i = element('i'); i.style.background = color; row.appendChild(i); }
@@ -614,28 +669,48 @@
     const entries = [['auto', '자동', [T.paper.bg, T.paper.accent, T.night.bg, T.night.accent]]]
       .concat(Theme.THEME_IDS.map((id) => [id, T[id].name, [T[id].bg, T[id].paper, T[id].accent]]));
     for (const [id, name, colors] of entries) {
-      themes.appendChild(swatchButton(chips(colors), name, prefs.theme === id,
+      host.appendChild(swatchButton(chips(colors), name, prefs.theme === id,
         () => setPrefs({ theme: id, accent: null, bg: null })));
     }
+  }
+
+  function fillColors(accentInput, bgInput) {
     const base = prefs.theme === 'auto' ? document.documentElement.dataset.theme : prefs.theme;
     const shown = Theme.palette(base, { accent: prefs.accent, bg: prefs.bg });
-    $('#pref-accent').value = shown.accent;
-    $('#pref-bg').value = shown.bg;
+    accentInput.value = shown.accent;
+    bgInput.value = shown.bg;
+  }
 
-    for (const [id, key] of [['#pref-serif', 'serif'], ['#pref-sans', 'sans']]) {
-      const select = $(id);
+  function fillFonts(serifSelect, sansSelect) {
+    for (const [select, key] of [[serifSelect, 'serif'], [sansSelect, 'sans']]) {
       if (!select.options.length) for (const [fid, f] of Object.entries(Theme.FONTS)) select.appendChild(new Option(f.name, fid));
       select.value = prefs[key];
     }
-    const sizes = $('#pref-size');
-    sizes.textContent = '';
+  }
+
+  function fillSizes(host) {
+    host.textContent = '';
     for (const [value, name] of Object.entries(Theme.SIZES)) {
       const b = element('button', '', name);
       b.type = 'button';
       b.setAttribute('aria-pressed', String(prefs.size === Number(value)));
       b.addEventListener('click', () => setPrefs({ size: Number(value) }));
-      sizes.appendChild(b);
+      host.appendChild(b);
     }
+  }
+
+  function renderQuick() {
+    fillThemes($('#q-themes'));
+    fillColors($('#q-accent'), $('#q-bg'));
+    fillFonts($('#q-serif'), $('#q-sans'));
+    fillSizes($('#q-size'));
+  }
+
+  function renderStyle() {
+    fillThemes($('#theme-list'));
+    fillColors($('#pref-accent'), $('#pref-bg'));
+    fillFonts($('#pref-serif'), $('#pref-sans'));
+    fillSizes($('#pref-size'));
 
     const icons = $('#icon-list');
     icons.textContent = '';
@@ -652,6 +727,10 @@
     Theme.iconPng(prefs, 192).then((url) => { $('#icon-preview').src = url; });
   }
 
+  $('#q-accent').addEventListener('input', (e) => setPrefs({ accent: e.target.value }));
+  $('#q-bg').addEventListener('input', (e) => setPrefs({ bg: e.target.value }));
+  $('#q-serif').addEventListener('change', (e) => setPrefs({ serif: e.target.value }));
+  $('#q-sans').addEventListener('change', (e) => setPrefs({ sans: e.target.value }));
   $('#pref-accent').addEventListener('input', (e) => setPrefs({ accent: e.target.value }));
   $('#pref-bg').addEventListener('input', (e) => setPrefs({ bg: e.target.value }));
   $('#pref-serif').addEventListener('change', (e) => setPrefs({ serif: e.target.value }));
@@ -968,6 +1047,10 @@
     prev: () => { selected = addDays(selected, -1); renderDay(); },
     next: () => { selected = addDays(selected, 1); renderDay(); },
     today: () => { selected = today; renderDay(); },
+    'open-style': () => { renderQuick(); $('#quick-style').hidden = false; },
+    'close-style': () => { $('#quick-style').hidden = true; },
+    'more-style': () => { $('#quick-style').hidden = true; show('style'); },
+    'close-style-page': () => { selected = today; show('day'); },
     'prev-month': () => moveMonth(-1),
     'next-month': () => moveMonth(1),
     paste,
@@ -1011,7 +1094,13 @@
   // 누르는 순간 입력창의 포커스가 풀리면 하단 탭이 다시 나타나 터치를 가로챈다.
   $('#complete').addEventListener('mousedown', (event) => event.preventDefault());
   $('#search').addEventListener('input', renderList);
+  let calTimer;
   window.QTGroupsUI.init({
+    onGroupsChange() {
+      clearTimeout(calTimer);
+      calTimer = setTimeout(() => { if (!$('#view-calendar').hidden) renderCalendar(); }, 600);
+    },
+    show,
     today: () => today,
     toast,
     label,
