@@ -699,7 +699,69 @@
     }
   }
 
+  /* 다이어리 꾸미기: 종이, 마스킹테이프, 테두리, 모서리 장식, 도장 모양, 형광펜 */
+  function fillDeco(host) {
+    host.textContent = '';
+    const section = (title, grid) => {
+      host.appendChild(element('h3', 'deco-title', title));
+      host.appendChild(grid);
+    };
+    const grid = () => element('div', 'swatches deco-grid');
+    const pick = (key, id) => () => setPrefs({ [key]: id });
+
+    const papers = grid();
+    for (const [id, name] of Object.entries(Theme.PAPERS)) {
+      const prev = element('i', 'paper-prev');
+      prev.dataset.paper = id;
+      papers.appendChild(swatchButton(prev, name, prefs.paper === id, pick('paper', id)));
+    }
+    section('속지', papers);
+
+    const tapes = grid();
+    for (const [id, name] of Object.entries(Theme.TAPES)) {
+      const prev = element('i', 'tape-prev');
+      if (id !== 'none') prev.style.background = `var(--tape-${id})`;
+      tapes.appendChild(swatchButton(prev, name, prefs.tape === id, pick('tape', id)));
+    }
+    section('마스킹테이프', tapes);
+
+    const frames = grid();
+    for (const [id, name] of Object.entries(Theme.FRAMES)) {
+      const prev = element('i', 'frame-prev');
+      prev.dataset.frame = id;
+      frames.appendChild(swatchButton(prev, name, prefs.frame === id, pick('frame', id)));
+    }
+    section('테두리', frames);
+
+    const corners = grid();
+    for (const [id, [name, emoji]] of Object.entries(Theme.CORNERS)) {
+      corners.appendChild(swatchButton(element('span', 'emoji', emoji || '∅'), name, prefs.corner === id, pick('corner', id)));
+    }
+    section('모서리 장식', corners);
+
+    const stamps = grid();
+    for (const [id, name] of Object.entries(Theme.STAMPS)) {
+      const shape = Theme.stampShape(id);
+      const prev = element('span', 'stamp tiny', '아멘');
+      prev.style.setProperty('--stamp-clip', shape.clip);
+      prev.style.setProperty('--stamp-radius', shape.radius);
+      prev.style.setProperty('--stamp-bg', id === 'round' ? 'transparent' : 'var(--soft)');
+      prev.style.setProperty('--stamp-shadow', 'none');
+      stamps.appendChild(swatchButton(prev, name, prefs.stamp === id, pick('stamp', id)));
+    }
+    section('도장 모양', stamps);
+
+    const hls = grid();
+    for (const [id, [name, hue]] of Object.entries(Theme.HIGHLIGHTS)) {
+      const prev = element('i', 'hl-prev');
+      prev.style.background = hue || 'var(--soft)';
+      hls.appendChild(swatchButton(prev, name, prefs.hl === id, pick('hl', id)));
+    }
+    section('요절 형광펜', hls);
+  }
+
   function renderQuick() {
+    fillDeco($('#q-deco'));
     fillThemes($('#q-themes'));
     fillColors($('#q-accent'), $('#q-bg'));
     fillFonts($('#q-serif'), $('#q-sans'));
@@ -708,6 +770,7 @@
 
   function renderStyle() {
     fillThemes($('#theme-list'));
+    fillDeco($('#deco-list'));
     fillColors($('#pref-accent'), $('#pref-bg'));
     fillFonts($('#pref-serif'), $('#pref-sans'));
     fillSizes($('#pref-size'));

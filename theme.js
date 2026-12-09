@@ -80,7 +80,13 @@
     'nanum-myeongjo': { name: '나눔명조',   css: "'Nanum Myeongjo', 'AppleMyungjo', serif", gf: 'Nanum+Myeongjo:wght@400;700' },
     'noto-serif':     { name: '노토 세리프', css: "'Noto Serif KR', 'AppleMyungjo', serif", gf: 'Noto+Serif+KR:wght@400;700' },
     'noto-sans':      { name: '노토 산스',  css: "'Noto Sans KR', -apple-system, 'Apple SD Gothic Neo', sans-serif", gf: 'Noto+Sans+KR:wght@400;500;700' },
-    'nanum-pen':      { name: '나눔 손글씨 펜', css: "'Nanum Pen Script', 'Apple SD Gothic Neo', cursive", gf: 'Nanum+Pen+Script' }
+    'nanum-pen':      { name: '나눔 손글씨 펜', css: "'Nanum Pen Script', 'Apple SD Gothic Neo', cursive", gf: 'Nanum+Pen+Script' },
+    'gaegu':          { name: '개구쟁이 손글씨', css: "'Gaegu', 'Apple SD Gothic Neo', cursive", gf: 'Gaegu:wght@400;700' },
+    'hi-melody':      { name: '하이멜로디',  css: "'Hi Melody', 'Apple SD Gothic Neo', cursive", gf: 'Hi+Melody' },
+    'single-day':     { name: '싱글데이',    css: "'Single Day', 'Apple SD Gothic Neo', cursive", gf: 'Single+Day' },
+    'poor-story':     { name: '푸어스토리',  css: "'Poor Story', 'Apple SD Gothic Neo', cursive", gf: 'Poor+Story' },
+    'yeon-sung':      { name: '연성체',      css: "'Yeon Sung', 'Apple SD Gothic Neo', cursive", gf: 'Yeon+Sung' },
+    'east-sea':       { name: '동해 독도',   css: "'East Sea Dokdo', 'Apple SD Gothic Neo', cursive", gf: 'East+Sea+Dokdo' }
   };
   const SIZES = { 1: '보통', 1.12: '크게', 1.25: '아주 크게' };
 
@@ -126,11 +132,51 @@
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512"><defs>${defs}</defs><rect width="512" height="512" fill="${bg}"/>${art}</svg>`;
   }
 
+  /* ---------- 다이어리 꾸미기 ---------- */
+  const PAPERS = { lined: '줄', grid: '격자', dot: '점', plain: '무지' };
+  const TAPES = { none: '없음', pink: '핑크 줄무늬', mint: '민트 물방울', sky: '하늘 체크', yellow: '노랑 줄무늬', kraft: '크라프트' };
+  const FRAMES = { none: '없음', dashed: '점선', dotted: '도트', double: '이중선', rounded: '둥근 테두리' };
+  const CORNERS = {
+    none: ['없음', ''], flower: ['꽃', '🌸'], clover: ['클로버', '🍀'], star: ['별', '⭐'], moon: ['달', '🌙'],
+    paw: ['발자국', '🐾'], ribbon: ['리본', '🎀'], cloud: ['구름', '☁️'], dove: ['비둘기', '🕊️'], cross: ['십자가', '✝️']
+  };
+  const STAMPS = { round: '동그라미', square: '둥근 네모', flower: '꽃', heart: '하트', star: '별' };
+  const HIGHLIGHTS = { soft: ['기본', null], yellow: ['노랑', '#ffe066'], pink: ['분홍', '#ffb3c7'], mint: ['민트', '#a8e6cf'], sky: ['하늘', '#a9d6ff'] };
+
+  const pct = (n) => `${(Math.round(n * 10) / 10)}%`;
+  const polygon = (points) => `polygon(${points.map(([x, y]) => `${pct(x)} ${pct(y)}`).join(',')})`;
+  function stampShape(id) {
+    if (id === 'star') {
+      const pts = [];
+      for (let i = 0; i < 10; i++) { const r = i % 2 ? 22 : 50; const a = -Math.PI / 2 + (i * Math.PI) / 5; pts.push([50 + r * Math.cos(a), 54 + r * Math.sin(a)]); }
+      return { clip: polygon(pts), radius: '0' };
+    }
+    if (id === 'flower') {
+      const pts = [];
+      for (let i = 0; i < 80; i++) { const a = (i / 80) * Math.PI * 2; const r = 43 + 7 * Math.cos(a * 8); pts.push([50 + r * Math.cos(a), 50 + r * Math.sin(a)]); }
+      return { clip: polygon(pts), radius: '50%' };
+    }
+    if (id === 'heart') {
+      const pts = [];
+      for (let i = 0; i < 60; i++) {
+        const t = (i / 60) * Math.PI * 2;
+        const x = 16 * Math.sin(t) ** 3;
+        const y = 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t);
+        pts.push([50 + (x / 16) * 49, 50 - ((y + 2.5) / 14.5) * 47]);
+      }
+      return { clip: polygon(pts), radius: '0' };
+    }
+    if (id === 'square') return { clip: 'none', radius: '22%' };
+    return { clip: 'none', radius: '50%' };
+  }
+
   /* ---------- 저장되는 설정 ---------- */
   const DEFAULT_PREFS = {
     theme: 'auto', accent: null, bg: null, // theme: 'auto'는 기기의 밝은/어두운 화면 설정을 따른다
     serif: 'gowun-batang', sans: 'gowun-dodum', size: 1,
-    icon: 'glass', iconColors: null, at: 0
+    icon: 'glass', iconColors: null,
+    paper: 'lined', tape: 'none', frame: 'none', corner: 'none', stamp: 'round', hl: 'soft',
+    at: 0
   };
 
   /* 저장된 값이나 다른 기기에서 받은 값에서 올바른 항목만 골라낸다. */
@@ -145,12 +191,27 @@
     if (SIZES[Number(raw.size)]) p.size = Number(raw.size);
     if (ICONS[raw.icon]) p.icon = raw.icon;
     if (Array.isArray(raw.iconColors) && raw.iconColors.length === 3 && raw.iconColors.every(isHex)) p.iconColors = raw.iconColors.map((c) => c.toLowerCase());
+    if (PAPERS[raw.paper]) p.paper = raw.paper;
+    if (TAPES[raw.tape]) p.tape = raw.tape;
+    if (FRAMES[raw.frame]) p.frame = raw.frame;
+    if (CORNERS[raw.corner]) p.corner = raw.corner;
+    if (STAMPS[raw.stamp]) p.stamp = raw.stamp;
+    if (HIGHLIGHTS[raw.hl]) p.hl = raw.hl;
     p.at = Number(raw.at) > 0 ? Number(raw.at) : 0;
     return p;
   }
 
+  /* 요절 형광펜 색: 글자가 잘 보이는 경우에만 쓴다. */
+  function highlightBg(c, id) {
+    const hue = HIGHLIGHTS[id] && HIGHLIGHTS[id][1];
+    if (!hue) return c.soft;
+    const tint = mix(c.paper, hue, c.dark ? 0.3 : 0.5);
+    return contrast(c.ink, tint) >= 4.5 ? tint : c.soft;
+  }
+
   const api = {
     PREFS_KEY, THEMES, THEME_IDS, FONTS, SIZES, ICONS, ICON_IDS, DEFAULT_PREFS,
+    PAPERS, TAPES, FRAMES, CORNERS, STAMPS, HIGHLIGHTS, stampShape, highlightBg,
     isHex, mix, luminance, contrast, ensureContrast, readableOn, palette, iconSvg, cleanPrefs
   };
 
@@ -189,6 +250,16 @@
       loadFont(prefs.sans);
       document.querySelectorAll('meta[name=theme-color]').forEach((m) => { m.setAttribute('content', c.bg); m.removeAttribute('media'); });
       html.dataset.theme = themeId;
+      html.dataset.paper = prefs.paper;
+      html.dataset.tape = prefs.tape;
+      html.dataset.frame = prefs.frame;
+      const shape = stampShape(prefs.stamp);
+      html.style.setProperty('--corner', JSON.stringify(CORNERS[prefs.corner][1]));
+      html.style.setProperty('--stamp-clip', shape.clip);
+      html.style.setProperty('--stamp-radius', shape.radius);
+      html.style.setProperty('--stamp-bg', prefs.stamp === 'round' ? 'transparent' : mix(c.paper, c.ribbon, 0.22));
+      html.style.setProperty('--stamp-shadow', prefs.stamp === 'round' ? `inset 0 0 0 2px ${c.paper}, inset 0 0 0 3px ${c.ribbon}` : 'none');
+      html.style.setProperty('--verse-bg', highlightBg(c, prefs.hl));
       return c;
     }
 
