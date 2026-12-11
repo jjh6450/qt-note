@@ -22,10 +22,9 @@
     const [newer, older] = a.updatedAt >= b.updatedAt ? [a, b] : [b, a];
     const verse = combineText(newer.verse, older.verse);
     const memo = combineText(newer.memo, older.memo);
-    const mood = newer.mood || older.mood || '';
-    if (verse === newer.verse && memo === newer.memo && mood === (newer.mood || '') && (newer.done || !older.done)) return newer;
+    if (verse === newer.verse && memo === newer.memo && (newer.done || !older.done)) return newer;
     return {
-      book: newer.book, chapter: newer.chapter, verse, memo, mood,
+      book: newer.book, chapter: newer.chapter, verse, memo,
       done: Boolean((newer.done || older.done) && verse.trim() && memo.trim()),
       updatedAt: now
     };
