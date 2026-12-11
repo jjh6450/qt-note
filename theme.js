@@ -36,6 +36,12 @@
     lavender: { name: '라벤더', bg: '#f1edfb', paper: '#fffdff', ink: '#2e2744', accent: '#7656d6', ribbon: '#d9568a', sunday: '#c24a7a', saturday: '#4f6bd0', dark: false },
     sage:     { name: '세이지', bg: '#e9efe6', paper: '#fbfdf9', ink: '#26332a', accent: '#4f7457', ribbon: '#c0674f', sunday: '#b5544a', saturday: '#3f6f8f', dark: false },
     ocean:    { name: '바다',   bg: '#e8f0f6', paper: '#fcfeff', ink: '#1f3040', accent: '#2f6a93', ribbon: '#d2685a', sunday: '#c0504a', saturday: '#2f6a93', dark: false },
+    blossom:  { name: '벚꽃',   bg: '#fcecf1', paper: '#fffafc', ink: '#42272f', accent: '#b8466c', ribbon: '#d65f86', sunday: '#c2466a', saturday: '#4f6bb0', dark: false },
+    lemon:    { name: '레몬',   bg: '#fbf3cf', paper: '#fffdf0', ink: '#3d3420', accent: '#8a6a00', ribbon: '#d9822b', sunday: '#bf5a2a', saturday: '#47709a', dark: false },
+    mint:     { name: '민트',   bg: '#dff3ec', paper: '#fbfffd', ink: '#1f3a33', accent: '#1f7a66', ribbon: '#e0715f', sunday: '#c25546', saturday: '#356f96', dark: false },
+    peach:    { name: '피치',   bg: '#fde8dc', paper: '#fffaf6', ink: '#442c22', accent: '#b4572f', ribbon: '#d8664a', sunday: '#c04d38', saturday: '#486c98', dark: false },
+    mocha:    { name: '모카',   bg: '#e6dace', paper: '#faf5ef', ink: '#33261d', accent: '#6f4a35', ribbon: '#9c4f3f', sunday: '#a34436', saturday: '#3f628a', dark: false },
+    midnight: { name: '새벽',   bg: '#161c30', paper: '#212944', ink: '#e8ebf7', accent: '#a9b8ff', ribbon: '#f29ab2', sunday: '#f2a0a0', saturday: '#9cc3ff', dark: true },
     night:    { name: '밤',     bg: '#1d1a17', paper: '#2a2520', ink: '#ece3d5', accent: '#d3a47e', ribbon: '#d0766a', sunday: '#e08b80', saturday: '#8fb2dc', dark: true }
   };
   const THEME_IDS = Object.keys(THEMES);
@@ -87,6 +93,12 @@
     'poor-story':     { name: '푸어스토리',  css: "'Poor Story', 'Apple SD Gothic Neo', cursive", gf: 'Poor+Story' },
     'yeon-sung':      { name: '연성체',      css: "'Yeon Sung', 'Apple SD Gothic Neo', cursive", gf: 'Yeon+Sung' },
     'east-sea':       { name: '동해 독도',   css: "'East Sea Dokdo', 'Apple SD Gothic Neo', cursive", gf: 'East+Sea+Dokdo' }
+    ,
+    'jua':            { name: '주아체',      css: "'Jua', 'Apple SD Gothic Neo', sans-serif", gf: 'Jua' },
+    'gamja':          { name: '감자꽃',      css: "'Gamja Flower', 'Apple SD Gothic Neo', cursive", gf: 'Gamja+Flower' },
+    'stylish':        { name: '스타일리시',  css: "'Stylish', 'Apple SD Gothic Neo', sans-serif", gf: 'Stylish' },
+    'sunflower':      { name: '해바라기',    css: "'Sunflower', 'Apple SD Gothic Neo', sans-serif", gf: 'Sunflower:wght@300;500;700' },
+    'diphylleia':     { name: '산하엽',      css: "'Diphylleia', 'AppleMyungjo', serif", gf: 'Diphylleia' }
   };
   const SIZES = { 1: '보통', 1.12: '크게', 1.25: '아주 크게' };
 
@@ -133,15 +145,23 @@
   }
 
   /* ---------- 다이어리 꾸미기 ---------- */
-  const PAPERS = { lined: '줄', grid: '격자', dot: '점', plain: '무지' };
-  const TAPES = { none: '없음', pink: '핑크 줄무늬', mint: '민트 물방울', sky: '하늘 체크', yellow: '노랑 줄무늬', kraft: '크라프트' };
-  const FRAMES = { none: '없음', dashed: '점선', dotted: '도트', double: '이중선', rounded: '둥근 테두리' };
+  const PAPERS = { lined: '줄', note: '노트', grid: '격자', mini: '모눈', dot: '점', stripe: '줄무늬', plain: '무지' };
+  const TAPES = { none: '없음', pink: '핑크', mint: '민트', sky: '하늘', yellow: '노랑', kraft: '크라프트', purple: '보라 물방울', coral: '코랄', navy: '네이비', rainbow: '무지개', lace: '레이스', floral: '꽃무늬' };
+  const TAPE_SPOTS = { left: '왼쪽', center: '가운데', wide: '길게' };
+  const FRAMES = { none: '없음', dashed: '점선', dotted: '도트', double: '이중선', rounded: '둥근', thick: '굵은 선', stitch: '바느질', gold: '금박', stack: '겹종이' };
   const CORNERS = {
-    none: ['없음', ''], flower: ['꽃', '🌸'], clover: ['클로버', '🍀'], star: ['별', '⭐'], moon: ['달', '🌙'],
-    paw: ['발자국', '🐾'], ribbon: ['리본', '🎀'], cloud: ['구름', '☁️'], dove: ['비둘기', '🕊️'], cross: ['십자가', '✝️']
+    none: ['없음', ''], flower: ['벚꽃', '🌸'], tulip: ['튤립', '🌷'], sunflower: ['해바라기', '🌻'], leaf: ['새잎', '🌿'], clover: ['클로버', '🍀'], maple: ['단풍', '🍂'],
+    strawberry: ['딸기', '🍓'], cherry: ['체리', '🍒'], rabbit: ['토끼', '🐰'], bear: ['곰', '🐻'], butterfly: ['나비', '🦋'], paw: ['발자국', '🐾'],
+    star: ['별', '⭐'], sparkle: ['반짝', '✨'], moon: ['달', '🌙'], cloud: ['구름', '☁️'], rainbow: ['무지개', '🌈'], snow: ['눈꽃', '❄️'], heart: ['하트', '❤️'],
+    ribbon: ['리본', '🎀'], dove: ['비둘기', '🕊️'], cross: ['십자가', '✝️'], bible: ['말씀', '📖'], candle: ['촛불', '🕯️'], pray: ['기도', '🙏']
   };
-  const STAMPS = { round: '동그라미', square: '둥근 네모', flower: '꽃', heart: '하트', star: '별' };
-  const HIGHLIGHTS = { yellow: ['노랑', '#ffe066'], pink: ['분홍', '#ffb3c7'], mint: ['민트', '#a8e6cf'], sky: ['하늘', '#a9d6ff'], soft: ['테마색', null] };
+  const BG_PATTERNS = { none: '없음', dots: '물방울', check: '체크', stripes: '줄무늬', grid: '격자', stars: '별빛', waves: '물결' };
+  const RIBBONS = { theme: ['테마색', null], none: ['없음', null], gold: ['금색', '#c9a23f'], pink: ['분홍', '#e58aa8'], navy: ['남색', '#33497a'], green: ['초록', '#4d7d58'], purple: ['보라', '#7f5bb5'] };
+  const POSTITS = { note: '접힌 메모', taped: '테이프', flat: '반듯하게', round: '둥글게', torn: '찢은 종이', lined: '줄 메모' };
+  const STAMPS = { round: '동그라미', square: '둥근 네모', flower: '꽃', heart: '하트', star: '별', hexagon: '육각', shield: '방패' };
+  const STAMP_TEXTS = { amen: '아멘', grace: '은혜', thanks: '감사', shalom: '샬롬', lord: '주님', cross: '✝' };
+  const STAMP_COLORS = { theme: ['테마색', null], red: ['빨강', '#b23a3a'], pink: ['분홍', '#c2457a'], navy: ['남색', '#2c4a7c'], green: ['초록', '#3d6b46'], purple: ['보라', '#6d4aa8'], brown: ['갈색', '#7a4f33'] };
+  const HIGHLIGHTS = { yellow: ['노랑', '#ffe066'], pink: ['분홍', '#ffb3c7'], mint: ['민트', '#a8e6cf'], sky: ['하늘', '#a9d6ff'], peach: ['살구', '#ffc9a3'], lavender: ['라벤더', '#d3c2ff'], white: ['하양', '#ffffff'], kraft: ['크라프트', '#d8b98a'], soft: ['테마색', null] };
 
   const pct = (n) => `${(Math.round(n * 10) / 10)}%`;
   const polygon = (points) => `polygon(${points.map(([x, y]) => `${pct(x)} ${pct(y)}`).join(',')})`;
@@ -166,6 +186,8 @@
       }
       return { clip: polygon(pts), radius: '0' };
     }
+    if (id === 'hexagon') return { clip: polygon([[25, 4], [75, 4], [100, 50], [75, 96], [25, 96], [0, 50]]), radius: '0' };
+    if (id === 'shield') return { clip: polygon([[4, 6], [50, 0], [96, 6], [94, 55], [76, 82], [50, 100], [24, 82], [6, 55]]), radius: '0' };
     if (id === 'square') return { clip: 'none', radius: '22%' };
     return { clip: 'none', radius: '50%' };
   }
@@ -176,6 +198,7 @@
     serif: 'gowun-batang', sans: 'gowun-dodum', size: 1,
     icon: 'glass', iconColors: null,
     paper: 'lined', tape: 'none', frame: 'none', corner: 'none', stamp: 'round', hl: 'yellow',
+    bgp: 'none', tapeSpot: 'left', ribbon: 'theme', postit: 'note', stampText: 'amen', stampColor: 'theme',
     at: 0
   };
 
@@ -197,6 +220,12 @@
     if (CORNERS[raw.corner]) p.corner = raw.corner;
     if (STAMPS[raw.stamp]) p.stamp = raw.stamp;
     if (HIGHLIGHTS[raw.hl]) p.hl = raw.hl;
+    if (BG_PATTERNS[raw.bgp]) p.bgp = raw.bgp;
+    if (TAPE_SPOTS[raw.tapeSpot]) p.tapeSpot = raw.tapeSpot;
+    if (RIBBONS[raw.ribbon]) p.ribbon = raw.ribbon;
+    if (POSTITS[raw.postit]) p.postit = raw.postit;
+    if (STAMP_TEXTS[raw.stampText]) p.stampText = raw.stampText;
+    if (STAMP_COLORS[raw.stampColor]) p.stampColor = raw.stampColor;
     p.at = Number(raw.at) > 0 ? Number(raw.at) : 0;
     return p;
   }
@@ -211,7 +240,7 @@
 
   const api = {
     PREFS_KEY, THEMES, THEME_IDS, FONTS, SIZES, ICONS, ICON_IDS, DEFAULT_PREFS,
-    PAPERS, TAPES, FRAMES, CORNERS, STAMPS, HIGHLIGHTS, stampShape, highlightBg,
+    PAPERS, TAPES, TAPE_SPOTS, FRAMES, CORNERS, BG_PATTERNS, RIBBONS, POSTITS, STAMPS, STAMP_TEXTS, STAMP_COLORS, HIGHLIGHTS, stampShape, highlightBg,
     isHex, mix, luminance, contrast, ensureContrast, readableOn, palette, iconSvg, cleanPrefs
   };
 
@@ -254,11 +283,21 @@
       html.dataset.tape = prefs.tape;
       html.dataset.frame = prefs.frame;
       const shape = stampShape(prefs.stamp);
+      const stampHue = STAMP_COLORS[prefs.stampColor][1] || c.ribbon;
+      const stampInk = ensureContrast(stampHue, c.paper, 3.2);
+      html.dataset.bgp = prefs.bgp;
+      html.dataset.tapeSpot = prefs.tapeSpot;
+      html.dataset.ribbon = prefs.ribbon;
+      html.dataset.postit = prefs.postit;
+      html.dataset.stampText = STAMP_TEXTS[prefs.stampText];
+      html.style.setProperty('--ribbon-color', RIBBONS[prefs.ribbon][1] || c.ribbon);
+      html.style.setProperty('--stamp-color', stampInk);
       html.style.setProperty('--corner', JSON.stringify(CORNERS[prefs.corner][1]));
       html.style.setProperty('--stamp-clip', shape.clip);
+      html.style.setProperty('--stamp-border', shape.clip === 'none' ? stampInk : 'transparent'); // 모양을 오려내면 테두리 조각이 남는다
       html.style.setProperty('--stamp-radius', shape.radius);
-      html.style.setProperty('--stamp-bg', prefs.stamp === 'round' ? 'transparent' : mix(c.paper, c.ribbon, 0.22));
-      html.style.setProperty('--stamp-shadow', prefs.stamp === 'round' ? `inset 0 0 0 2px ${c.paper}, inset 0 0 0 3px ${c.ribbon}` : 'none');
+      html.style.setProperty('--stamp-bg', prefs.stamp === 'round' ? 'transparent' : mix(c.paper, stampInk, 0.18));
+      html.style.setProperty('--stamp-shadow', prefs.stamp === 'round' ? `inset 0 0 0 2px ${c.paper}, inset 0 0 0 3px ${stampInk}` : 'none');
       html.style.setProperty('--verse-bg', highlightBg(c, prefs.hl));
       return c;
     }

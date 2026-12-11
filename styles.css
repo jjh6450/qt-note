@@ -231,9 +231,9 @@ textarea::placeholder { color: var(--muted); opacity: .65; }
   border-radius: var(--stamp-radius, 50%);
   clip-path: var(--stamp-clip, none);
   background: var(--stamp-bg, transparent);
-  border: 2px solid var(--ribbon);
+  border: 2px solid var(--stamp-border, var(--stamp-color, var(--ribbon)));
   box-shadow: var(--stamp-shadow, inset 0 0 0 2px var(--paper), inset 0 0 0 3px var(--ribbon));
-  color: var(--ribbon-text);
+  color: var(--stamp-color, var(--ribbon-text));
   font-family: var(--serif);
   font-weight: 700;
   line-height: 1.05;
@@ -378,7 +378,7 @@ textarea::placeholder { color: var(--muted); opacity: .65; }
 .group-row { display: flex; align-items: center; gap: 14px; text-align: left; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--paper); width: 100%; }
 .group-row-text { display: grid; gap: 2px; }
 .group-row-text small { color: var(--muted); }
-.stamp.partial { background: conic-gradient(color-mix(in srgb, var(--ribbon) 38%, var(--paper)) calc(var(--p) * 1%), var(--paper) 0); }
+.stamp.partial { background: conic-gradient(color-mix(in srgb, var(--stamp-color, var(--ribbon)) 38%, var(--paper)) calc(var(--p) * 1%), var(--paper) 0); }
 .stamp.mini-g { width: 44px; height: 44px; font-size: 12px; flex: none; }
 .stamp.tiny { width: 34px; height: 34px; font-size: 9px; border-width: 1.5px; margin: 0 auto; }
 .group-stamp { text-align: center; }
@@ -420,12 +420,12 @@ textarea::placeholder { color: var(--muted); opacity: .65; }
 html[data-tape]:not([data-tape="none"]) .page::after {
   content: ''; position: absolute; top: -11px; left: 34px; width: 96px; height: 24px; transform: rotate(-4deg);
   opacity: .92; box-shadow: 0 1px 3px rgba(0, 0, 0, .15); pointer-events: none;
-  background: var(--tape-pink);
+  background: var(--tape, var(--tape-pink));
 }
-html[data-tape=mint] .page::after { background: var(--tape-mint); }
-html[data-tape=sky] .page::after { background: var(--tape-sky); }
-html[data-tape=yellow] .page::after { background: var(--tape-yellow); }
-html[data-tape=kraft] .page::after { background: var(--tape-kraft); }
+html[data-tape=mint] { --tape: var(--tape-mint); }
+html[data-tape=sky] { --tape: var(--tape-sky); }
+html[data-tape=yellow] { --tape: var(--tape-yellow); }
+html[data-tape=kraft] { --tape: var(--tape-kraft); }
 
 html[data-frame=dashed] .page { outline: 2px dashed var(--accent); outline-offset: -9px; }
 html[data-frame=dotted] .page { outline: 3px dotted var(--accent); outline-offset: -9px; }
@@ -519,3 +519,73 @@ h1 { font-size: 1.25rem; }
 }
 .verse:focus { outline: none; transform: rotate(0); transition: transform .15s; }
 .verse::placeholder { color: inherit; opacity: .45; }
+
+/* ===== 꾸미기 확장 ===== */
+#q-cats { margin: 4px 0 6px; }
+#q-cats button { font-size: .85rem; padding: 8px 2px; }
+
+/* 배경 무늬 */
+:root { --pat: color-mix(in srgb, var(--accent) 15%, transparent); }
+html[data-bgp=dots] body, .bg-prev[data-bgp=dots] { background-image: radial-gradient(var(--pat) 3px, transparent 3.5px); background-size: 22px 22px; }
+html[data-bgp=check] body, .bg-prev[data-bgp=check] { background-image: linear-gradient(90deg, var(--pat) 50%, transparent 50%), linear-gradient(var(--pat) 50%, transparent 50%); background-size: 28px 28px; }
+html[data-bgp=stripes] body, .bg-prev[data-bgp=stripes] { background-image: repeating-linear-gradient(45deg, var(--pat) 0 8px, transparent 8px 18px); }
+html[data-bgp=grid] body, .bg-prev[data-bgp=grid] { background-image: linear-gradient(var(--pat) 1px, transparent 1px), linear-gradient(90deg, var(--pat) 1px, transparent 1px); background-size: 20px 20px; }
+html[data-bgp=stars] body, .bg-prev[data-bgp=stars] { background-image: radial-gradient(var(--pat) 2px, transparent 2.5px), radial-gradient(var(--pat) 1px, transparent 1.5px), radial-gradient(var(--pat) 3px, transparent 3.5px); background-size: 46px 46px, 28px 28px, 74px 74px; background-position: 0 0, 12px 17px, 31px 9px; }
+html[data-bgp=waves] body, .bg-prev[data-bgp=waves] { background-image: radial-gradient(circle at 50% 100%, transparent 9px, var(--pat) 10px 12px, transparent 13px); background-size: 24px 14px; }
+.bg-prev { background-color: var(--bg); }
+
+/* 속지 */
+html[data-paper=note] .lined { padding-left: 30px; background: linear-gradient(90deg, transparent 22px, #e58a8a 22px 23.5px, transparent 23.5px), repeating-linear-gradient(transparent 0 calc(32px * var(--fs, 1) - 1px), var(--line) calc(32px * var(--fs, 1) - 1px) calc(32px * var(--fs, 1))) local; }
+html[data-paper=mini] .lined { background: linear-gradient(var(--line) 1px, transparent 1px) 0 0 / calc(16px * var(--fs, 1)) calc(16px * var(--fs, 1)) local, linear-gradient(90deg, var(--line) 1px, transparent 1px) 0 0 / calc(16px * var(--fs, 1)) calc(16px * var(--fs, 1)) local; }
+html[data-paper=stripe] .lined { background: repeating-linear-gradient(transparent 0 calc(32px * var(--fs, 1)), var(--soft) calc(32px * var(--fs, 1)) calc(64px * var(--fs, 1))) local; }
+.paper-prev[data-paper=note] { background: linear-gradient(90deg, transparent 9px, #e58a8a 9px 10.5px, transparent 10.5px), repeating-linear-gradient(transparent 0 7px, var(--line) 7px 8px); }
+.paper-prev[data-paper=mini] { background: linear-gradient(var(--line) 1px, transparent 1px) 0 0 / 5px 5px, linear-gradient(90deg, var(--line) 1px, transparent 1px) 0 0 / 5px 5px; }
+.paper-prev[data-paper=stripe] { background: repeating-linear-gradient(var(--paper) 0 8px, var(--soft) 8px 16px); }
+
+/* 테이프 */
+:root {
+  --tape-purple: radial-gradient(#ffffff 3px, transparent 3.5px) 0 0 / 14px 14px, #d3c2f2;
+  --tape-coral: repeating-linear-gradient(-45deg, #ff9d8a 0 5px, #ffc1b3 5px 10px);
+  --tape-navy: repeating-linear-gradient(90deg, #33497a 0 10px, #5a72a8 10px 13px);
+  --tape-rainbow: linear-gradient(90deg, #ffadad, #ffd6a5, #fdffb6, #caffbf, #9bf6ff, #bdb2ff);
+  --tape-lace: radial-gradient(circle at 50% 0, transparent 4px, #ffffff 4.5px) 0 100% / 12px 12px, #f3ece2;
+  --tape-floral: radial-gradient(#f7d34a 2px, transparent 2.5px) 0 0 / 20px 20px, radial-gradient(#f08cab 5px, transparent 5.5px) 0 0 / 20px 20px, #fdf0f3;
+}
+html[data-tape=purple] { --tape: var(--tape-purple); }
+html[data-tape=coral] { --tape: var(--tape-coral); }
+html[data-tape=navy] { --tape: var(--tape-navy); }
+html[data-tape=rainbow] { --tape: var(--tape-rainbow); }
+html[data-tape=lace] { --tape: var(--tape-lace); }
+html[data-tape=floral] { --tape: var(--tape-floral); }
+html[data-tape-spot=center][data-tape] .page::after { left: calc(50% - 48px); transform: rotate(2deg); }
+html[data-tape-spot=wide][data-tape] .page::after { left: 24px; width: calc(100% - 76px); transform: rotate(-.8deg); }
+.spot-prev { background: linear-gradient(var(--accent), var(--accent)) no-repeat var(--soft); background-size: 24px 9px; }
+.spot-prev[data-spot=left] { background-position: 6px 4px; }
+.spot-prev[data-spot=center] { background-position: 50% 4px; }
+.spot-prev[data-spot=wide] { background-position: 50% 4px; background-size: 80% 9px; }
+
+/* 테두리 */
+html[data-frame=thick] .page, .frame-prev[data-frame=thick] { outline: 5px solid var(--accent); outline-offset: -5px; }
+html[data-frame=stitch] .page, .frame-prev[data-frame=stitch] { outline: 2px dashed var(--paper); outline-offset: -6px; box-shadow: 0 0 0 4px var(--accent), inset 0 0 0 9px var(--accent); }
+html[data-frame=gold] .page, .frame-prev[data-frame=gold] { outline: 3px double #c9a23f; outline-offset: -7px; box-shadow: inset 0 0 0 2px #e6c976, var(--shadow); }
+html[data-frame=stack] .page, .frame-prev[data-frame=stack] { box-shadow: 5px 5px 0 var(--soft), 5px 5px 0 1px var(--line), 10px 10px 0 var(--paper), 10px 10px 0 1px var(--line); }
+html[data-frame=stitch] .page { padding: 18px 18px 16px 26px; }
+
+/* 책갈피 리본 */
+.ribbon { background: var(--ribbon-color, var(--ribbon)); }
+html[data-ribbon=none] .ribbon { display: none; }
+
+/* 요절 메모지 모양 */
+html[data-postit=taped] .verse { background: linear-gradient(rgba(190, 150, 100, .75), rgba(190, 150, 100, .75)) top center / 74px 11px no-repeat, var(--verse-bg, var(--soft)); padding-top: 17px; }
+html[data-postit=flat] .verse { background: var(--verse-bg, var(--soft)); transform: none; box-shadow: none; border-left: 4px solid var(--accent); }
+html[data-postit=round] .verse { background: var(--verse-bg, var(--soft)); border-radius: 22px; transform: none; padding: 12px 18px; }
+html[data-postit=torn] .verse { background: var(--verse-bg, var(--soft)); transform: rotate(.4deg); box-shadow: none; padding: 14px 14px 16px;
+  clip-path: polygon(0 6px, 6% 0, 13% 5px, 22% 1px, 31% 6px, 40% 0, 50% 5px, 60% 1px, 69% 6px, 79% 0, 88% 5px, 95% 1px, 100% 6px, 100% calc(100% - 6px), 93% 100%, 84% calc(100% - 5px), 74% 100%, 64% calc(100% - 6px), 53% 100%, 43% calc(100% - 4px), 33% 100%, 23% calc(100% - 6px), 12% 100%, 5% calc(100% - 4px), 0 100%); }
+html[data-postit=lined] .verse { background: repeating-linear-gradient(transparent 0 calc(32px * var(--fs, 1) - 1px), rgba(0, 0, 0, .12) calc(32px * var(--fs, 1) - 1px) calc(32px * var(--fs, 1))) 0 10px local, var(--verse-bg, var(--soft)); transform: none; }
+.postit-prev { background: var(--verse-bg, var(--soft)); }
+.postit-prev[data-postit=note] { background: linear-gradient(315deg, rgba(0,0,0,.18) 0 8px, transparent 8px), var(--verse-bg, var(--soft)); transform: rotate(-3deg); }
+.postit-prev[data-postit=taped] { background: linear-gradient(#c9a878, #c9a878) top center / 26px 7px no-repeat, var(--verse-bg, var(--soft)); }
+.postit-prev[data-postit=flat] { border-left: 4px solid var(--accent) !important; }
+.postit-prev[data-postit=round] { border-radius: 17px !important; }
+.postit-prev[data-postit=torn] { clip-path: polygon(0 4px, 20% 0, 40% 4px, 60% 0, 80% 4px, 100% 0, 100% 100%, 80% calc(100% - 4px), 60% 100%, 40% calc(100% - 4px), 20% 100%, 0 calc(100% - 4px)); }
+.postit-prev[data-postit=lined] { background: repeating-linear-gradient(transparent 0 7px, rgba(0,0,0,.18) 7px 8px), var(--verse-bg, var(--soft)); }

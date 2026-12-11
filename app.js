@@ -90,7 +90,8 @@
     const gold = isGold(key);
     const el = document.createElement('span');
     el.className = `stamp ${extraClass}${gold ? ' gold' : ''}`;
-    el.textContent = gold ? '★\n아멘' : '아멘';
+    const word = document.documentElement.dataset.stampText || '아멘';
+    el.textContent = gold ? `★\n${word}` : word;
     return el;
   }
 
@@ -642,6 +643,7 @@
     Theme.applyIcon(prefs);
     if (!$('#view-style').hidden) renderStyle();
     if (!$('#quick-style').hidden) renderQuick();
+    if (!$('#view-day').hidden) renderDone();
     if (!fromServer) scheduleSync();
   }
 
@@ -696,68 +698,64 @@
   }
 
   /* 다이어리 꾸미기: 종이, 마스킹테이프, 테두리, 모서리 장식, 도장 모양, 형광펜 */
-  function fillDeco(host) {
+  let decoCat = 'bg';
+
+  function fillDeco(host, only) {
     host.textContent = '';
-    const section = (title, grid) => {
-      host.appendChild(element('h3', 'deco-title', title));
-      host.appendChild(grid);
-    };
     const grid = () => element('div', 'swatches deco-grid');
     const pick = (key, id) => () => setPrefs({ [key]: id });
+    /* 한 묶음: 항목마다 미리보기를 만들어 고르기 버튼으로 늘어놓는다. */
+    const section = (cat, title, key, table, preview) => {
+      if (only && only !== cat) return;
+      const list = grid();
+      list.dataset.key = key;
+      for (const [id, value] of Object.entries(table)) {
+        const name = Array.isArray(value) ? value[0] : value;
+        const button = swatchButton(preview(id, value), name, prefs[key] === id, pick(key, id));
+        button.dataset.id = id;
+        list.appendChild(button);
+      }
+      host.appendChild(element('h3', 'deco-title', title));
+      host.appendChild(list);
+    };
+    const box = (className, data) => {
+      const el = element('i', className);
+      Object.assign(el.dataset, data || {});
+      return el;
+    };
+    const color = (hue, fallback) => { const el = element('i'); el.style.background = hue || fallback; return el; };
+    const stamp = (shapeId, word, hue) => {
+      const shape = Theme.stampShape(shapeId);
+      const el = element('span', 'stamp tiny', word);
+      el.style.setProperty('--stamp-clip', shape.clip);
+      el.style.setProperty('--stamp-border', shape.clip === 'none' ? (hue || 'var(--stamp-color, var(--ribbon))') : 'transparent');
+      el.style.setProperty('--stamp-radius', shape.radius);
+      el.style.setProperty('--stamp-bg', shapeId === 'round' ? 'transparent' : 'var(--soft)');
+      el.style.setProperty('--stamp-shadow', 'none');
+      if (hue) el.style.setProperty('--stamp-color', hue);
+      return el;
+    };
+    const word = Theme.STAMP_TEXTS[prefs.stampText];
 
-    const papers = grid();
-    for (const [id, name] of Object.entries(Theme.PAPERS)) {
-      const prev = element('i', 'paper-prev');
-      prev.dataset.paper = id;
-      papers.appendChild(swatchButton(prev, name, prefs.paper === id, pick('paper', id)));
-    }
-    section('속지', papers);
-
-    const tapes = grid();
-    for (const [id, name] of Object.entries(Theme.TAPES)) {
-      const prev = element('i', 'tape-prev');
-      if (id !== 'none') prev.style.background = `var(--tape-${id})`;
-      tapes.appendChild(swatchButton(prev, name, prefs.tape === id, pick('tape', id)));
-    }
-    section('마스킹테이프', tapes);
-
-    const frames = grid();
-    for (const [id, name] of Object.entries(Theme.FRAMES)) {
-      const prev = element('i', 'frame-prev');
-      prev.dataset.frame = id;
-      frames.appendChild(swatchButton(prev, name, prefs.frame === id, pick('frame', id)));
-    }
-    section('테두리', frames);
-
-    const corners = grid();
-    for (const [id, [name, emoji]] of Object.entries(Theme.CORNERS)) {
-      corners.appendChild(swatchButton(element('span', 'emoji', emoji || '∅'), name, prefs.corner === id, pick('corner', id)));
-    }
-    section('모서리 장식', corners);
-
-    const stamps = grid();
-    for (const [id, name] of Object.entries(Theme.STAMPS)) {
-      const shape = Theme.stampShape(id);
-      const prev = element('span', 'stamp tiny', '아멘');
-      prev.style.setProperty('--stamp-clip', shape.clip);
-      prev.style.setProperty('--stamp-radius', shape.radius);
-      prev.style.setProperty('--stamp-bg', id === 'round' ? 'transparent' : 'var(--soft)');
-      prev.style.setProperty('--stamp-shadow', 'none');
-      stamps.appendChild(swatchButton(prev, name, prefs.stamp === id, pick('stamp', id)));
-    }
-    section('도장 모양', stamps);
-
-    const hls = grid();
-    for (const [id, [name, hue]] of Object.entries(Theme.HIGHLIGHTS)) {
-      const prev = element('i', 'hl-prev');
-      prev.style.background = hue || 'var(--soft)';
-      hls.appendChild(swatchButton(prev, name, prefs.hl === id, pick('hl', id)));
-    }
-    section('요절 포스트잇', hls);
+    section('bg', '배경 무늬', 'bgp', Theme.BG_PATTERNS, (id) => box('bg-prev', { bgp: id }));
+    section('page', '속지', 'paper', Theme.PAPERS, (id) => box('paper-prev', { paper: id }));
+    section('page', '마스킹테이프', 'tape', Theme.TAPES, (id) => color(id === 'none' ? '' : `var(--tape-${id})`, 'transparent'));
+    section('page', '테이프 위치', 'tapeSpot', Theme.TAPE_SPOTS, (id) => box('spot-prev', { spot: id }));
+    section('page', '테두리', 'frame', Theme.FRAMES, (id) => box('frame-prev', { frame: id }));
+    section('page', '책갈피 리본', 'ribbon', Theme.RIBBONS, (id, [, hue]) => color(id === 'none' ? 'transparent' : hue, 'var(--ribbon)'));
+    section('page', '모서리 장식', 'corner', Theme.CORNERS, (id, [, emoji]) => element('span', 'emoji', emoji || '∅'));
+    section('verse', '요절 메모지 모양', 'postit', Theme.POSTITS, (id) => box('postit-prev', { postit: id }));
+    section('verse', '요절 메모지 색', 'hl', Theme.HIGHLIGHTS, (id, [, hue]) => color(hue, 'var(--soft)'));
+    section('stamp', '도장 모양', 'stamp', Theme.STAMPS, (id) => stamp(id, word));
+    section('stamp', '도장 글자', 'stampText', Theme.STAMP_TEXTS, (id, text) => stamp(prefs.stamp, text));
+    section('stamp', '도장 색', 'stampColor', Theme.STAMP_COLORS, (id, [, hue]) => color(hue, 'var(--ribbon)'));
   }
 
+  /* 오늘 화면의 꾸미기 시트는 종류별 탭으로 나눠 보여준다. */
   function renderQuick() {
-    fillDeco($('#q-deco'));
+    $$('#q-cats button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.cat === decoCat)));
+    $$('#quick-style [data-show]').forEach((el) => { el.hidden = el.dataset.show !== decoCat; });
+    fillDeco($('#q-deco'), decoCat);
     fillThemes($('#q-themes'));
     fillColors($('#q-accent'), $('#q-bg'));
     fillFonts($('#q-serif'), $('#q-sans'));
@@ -786,6 +784,7 @@
     Theme.iconPng(prefs, 192).then((url) => { $('#icon-preview').src = url; });
   }
 
+  $$('#q-cats button').forEach((b) => b.addEventListener('click', () => { decoCat = b.dataset.cat; renderQuick(); }));
   $('#q-accent').addEventListener('input', (e) => setPrefs({ accent: e.target.value }));
   $('#q-bg').addEventListener('input', (e) => setPrefs({ bg: e.target.value }));
   $('#q-serif').addEventListener('change', (e) => setPrefs({ serif: e.target.value }));

@@ -44,7 +44,8 @@
   /* 개인 도장과 같다: 다 채우면 보통 도장, 연속 7일째마다 금색 도장 */
   function gstamp(percent, cls, gold) {
     const full = percent >= 100;
-    const el = h('span', { class: `stamp ${cls || ''} ${gold ? 'gold' : full ? '' : 'partial'}`.trim() }, gold ? '★\n아멘' : '아멘');
+    const word = document.documentElement.dataset.stampText || '아멘';
+    const el = h('span', { class: `stamp ${cls || ''} ${gold ? 'gold' : full ? '' : 'partial'}`.trim() }, gold ? `★\n${word}` : word);
     el.style.setProperty('--p', String(percent));
     return el;
   }
