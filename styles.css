@@ -589,3 +589,7 @@ html[data-postit=lined] .verse { background: repeating-linear-gradient(transpare
 .postit-prev[data-postit=round] { border-radius: 17px !important; }
 .postit-prev[data-postit=torn] { clip-path: polygon(0 4px, 20% 0, 40% 4px, 60% 0, 80% 4px, 100% 0, 100% 100%, 80% calc(100% - 4px), 60% 100%, 40% calc(100% - 4px), 20% 100%, 0 calc(100% - 4px)); }
 .postit-prev[data-postit=lined] { background: repeating-linear-gradient(transparent 0 7px, rgba(0,0,0,.18) 7px 8px), var(--verse-bg, var(--soft)); }
+
+/* 지난 날 */
+textarea[readonly] { cursor: default; }
+.verse[readonly]:focus { transform: rotate(-.5deg); }

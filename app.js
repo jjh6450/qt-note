@@ -77,6 +77,34 @@
   const isComplete = (e) => Boolean(e && e.verse.trim() && e.memo.trim());
   const isDone = (key) => Boolean(state.entries[key] && state.entries[key].done);
 
+  /* 놓친 날의 본문을 오늘부터 이어서 한다. 마지막으로 완료한 다음 날의 본문이 오늘의 본문이 된다. */
+  let cloudReady = false; // 이번에 켠 뒤 서버와 한 번이라도 맞춘 적이 있는지
+  function rollOver() {
+    if (!state.plans.length) return false;
+    if (usesCloud() && !cloudReady && navigator.onLine) return false; // 다른 기기의 기록을 받은 뒤에 판단한다.
+    if (hasText(state.entries[today])) return false;
+    const first = state.plans.reduce((m, p) => (p.start < m ? p.start : m), state.plans[0].start);
+    let lastDone = '';
+    for (const [key, e] of Object.entries(state.entries)) if (e.done && key < today && key > lastDone) lastDone = key;
+    let from = lastDone ? addDays(lastDone, 1) : first;
+    if (from < first) from = first;
+    let missed = null;
+    for (let i = 0; from < today && i < 1500; i++, from = addDays(from, 1)) {
+      missed = passageFor(state.plans, from);
+      if (missed) break;
+    }
+    if (!missed) return false;
+    const current = passageFor(state.plans, today);
+    if (current && current.book === missed.book && current.chapter === missed.chapter) return false;
+    state.plans = addPlan(state.plans, { start: today, book: missed.book, chapter: missed.chapter });
+    state.plansAt = Date.now();
+    if (!persist()) return false;
+    scheduleSync();
+    if (!$('#view-day').hidden && selected === today) renderDay();
+    toast(`놓친 말씀을 이어서 해요. 오늘은 ${label(missed)}이에요.`);
+    return true;
+  }
+
   /* 해당 날짜까지 며칠 연속으로 완료했는지 센다. */
   function runLength(key) {
     let count = 0;
@@ -140,12 +168,18 @@
     const entry = state.entries[selected];
     const planned = passageFor(state.plans, selected);
     const passage = entry || planned;
+    const closed = selected < today; // 지난 날은 닫혀서 볼 수만 있다.
+    const empty = !hasText(entry);
 
     $('.passage').hidden = !passage;
-    $('#editor').hidden = !passage;
+    $('#editor').hidden = !passage || (closed && empty);
+    $('#closed-note').hidden = !(passage && closed && empty);
     $('#no-plan').hidden = Boolean(passage);
+    $('#verse').readOnly = closed;
+    $('#memo').readOnly = closed;
+    $('[data-action=paste]').hidden = closed;
 
-    const differs = Boolean(entry && planned &&
+    const differs = Boolean(!closed && entry && planned &&
       (entry.book !== planned.book || entry.chapter !== planned.chapter));
     $('#mismatch').hidden = !differs;
     if (differs) $('#mismatch-text').textContent = `지금 계획에서 이 날의 본문은 ${label(planned)}이에요.`;
@@ -171,15 +205,16 @@
 
     const button = $('#complete');
     const future = selected > today;
-    button.hidden = done || future;
+    const closed = selected < today;
+    button.hidden = done || future || closed;
     button.disabled = !isComplete(entry);
     $('#complete-hint').textContent = done ? '이 날의 QT를 완료했어요 🎉'
-      : future ? '' : isComplete(entry) ? '' : '요절과 깨달은 바를 모두 쓰면 도장을 찍을 수 있어요.';
+      : future || closed ? '' : isComplete(entry) ? '' : '요절과 깨달은 바를 모두 쓰면 도장을 찍을 수 있어요.';
   }
 
   function complete() {
     const entry = state.entries[selected];
-    if (!isComplete(entry) || selected > today) return;
+    if (!isComplete(entry) || selected !== today) return;
     entry.done = true;
     entry.updatedAt = Date.now();
     if (!persist()) { entry.done = false; return; }
@@ -205,6 +240,7 @@
 
   /* 입력할 때마다 바로 저장해서 앱을 닫아도 글이 남게 한다. */
   function saveEntry() {
+    if (selected < today) return;
     const old = state.entries[selected];
     const passage = old || passageFor(state.plans, selected);
     if (!passage) return;
@@ -825,6 +861,8 @@
       cloudMeta.lastSync = new Date().toLocaleString('ko-KR', { dateStyle: 'short', timeStyle: 'short' });
       saveCloudMeta(cloudMeta);
       setCloudMessage('');
+      cloudReady = true;
+      rollOver();
       if (!$('#view-login').hidden) enterApp();
     }
     if (status === 'error') {
@@ -1217,6 +1255,8 @@
     if (document.hidden || now === today) return;
     const wasToday = selected === today;
     today = now;
+    cloudReady = false;
+    if (!usesCloud() || !navigator.onLine) rollOver();
     if (wasToday) {
       selected = now;
       if (!$('#view-day').hidden) renderDay();
@@ -1231,6 +1271,8 @@
   $$('.plan-form').forEach(setupForm);
   Theme.applyIcon(prefs);
   // 로그인한 적이 있는 기기는 인터넷이 없어도 바로 들어간다.
+  if (!usesCloud()) rollOver();
+  else if (!navigator.onLine) rollOver();
   if (usesCloud()) enterApp();
   else show('login');
   renderSync();
